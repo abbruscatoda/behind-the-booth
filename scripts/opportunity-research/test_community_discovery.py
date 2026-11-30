@@ -80,6 +80,12 @@ class CommunityTests(unittest.TestCase):
   self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'open')
   item['receipts'][1]['text']=item['receipts'][1]['text'].replace('authors/vendors','visitors')
   with self.assertRaisesRegex(Uncertain,'invitation'):verify_research_lead(item,NOW)
+ def test_live_vendor_participation_form_with_exact_event_choice(self):
+  item=lead('form')
+  item['receipts'][1]['text']='Raleigh Vendor Participation Form. What event would you like to sign up for? Songbird Holiday Market — December 12, 2026 ($40 per table). Submit'
+  self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'open')
+  item['receipts'][1]['form_state']='not_open'
+  with self.assertRaisesRegex(Uncertain,'invitation'):verify_research_lead(item,NOW)
  def test_waitlist_only_requires_current_intake_and_scoped_fee_waiver(self):
   item=lead('form')
   receipt=item['receipts'][1]

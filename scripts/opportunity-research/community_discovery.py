@@ -27,7 +27,8 @@ def vendor_invitation(receipt):
  # Organizers also title their forms "Author/Vendor event" or "Vendor/Author
  # application". Require a live application and a vendor audience together.
  return (receipt.get('role')=='application' and receipt.get('form_state')=='accepting'
-         and re.search(r'\bapplication\b',text,re.I)
+         and (re.search(r'\bapplication\b',text,re.I) or
+              (re.search(r'\bvendor participation form\b',text,re.I) and re.search(r'what event would you like to sign up for',text,re.I)))
          and re.search(r'\b(?:authors?|vendors?|artists?|makers?)\b',text,re.I)
          and re.search(r'\b(?:submit|apply)\b',text,re.I))
 

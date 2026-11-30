@@ -314,5 +314,62 @@
     ],
     "publish": true,
     "market_url": "https://www.caryquilting.com/pages/market"
+  },
+  {
+    "key": "paper-stars-mordecai",
+    "organizer": "Paper & Stars Studio",
+    "city": "Raleigh",
+    "market_name": "Paper & Stars Studio Markets at Mordecai Historic Park",
+    "slug": "paper-stars-mordecai-markets",
+    "sources": [
+      "https://www.paperandstarsstudio.com/apply",
+      "https://www.eventbrite.com/e/merry-bright-a-frozen-holiday-celebration-2026-tickets-1984295103069",
+      "https://form.jotform.com/92474588238168",
+      "https://www.paperandstarsstudio.com/rsvp"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Mordecai Historic Park",
+      "1 Mimosa Street"
+    ],
+    "publish": true,
+    "market_url": "https://www.paperandstarsstudio.com/rsvp"
+  },
+  {
+    "key": "nc-faerie-optimist-farm",
+    "organizer": "House of Blossom and Bone",
+    "city": "Apex",
+    "market_name": "North Carolina Faerie Festival",
+    "slug": "north-carolina-faerie-festival",
+    "sources": [
+      "https://www.houseofblossomandbone.com/ncfaeriefestival",
+      "https://www.houseofblossomandbone.com/vendors",
+      "https://www.houseofblossomandbone.com/vendoragreement"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Optimist Farm",
+      "2908 Optimist Farm Rd"
+    ],
+    "publish": true,
+    "market_url": "https://www.houseofblossomandbone.com/ncfaeriefestival"
+  },
+  {
+    "key": "ccs-raleigh-sumner",
+    "organizer": "CCS Raleigh",
+    "city": "Raleigh",
+    "market_name": "CCS Raleigh Collectibles Marketplace",
+    "slug": "ccs-raleigh-collectibles-marketplace",
+    "sources": [
+      "https://ccs-raleigh.com/events/",
+      "https://docs.google.com/forms/d/e/1FAIpQLSfyMSM6lQRJyin2-bGwbulEEtp8r9Fa64iDg7mYsMgdlR74BQ/viewform?usp=send_form"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "3801 Sumner Blvd",
+      "Raleigh"
+    ],
+    "publish": true,
+    "market_url": "https://ccs-raleigh.com/events/"
   }
 ]
