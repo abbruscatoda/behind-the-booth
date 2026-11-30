@@ -21,10 +21,11 @@ MAX_FALLBACK_QUERIES=6
 
 def social_queries(now):
  from community_discovery import WATCHLIST
- profiles=[(entry['city'],handle) for entry in WATCHLIST for handle in entry['instagram']]
+ profiles=list(dict.fromkeys((entry['city'],handle) for entry in WATCHLIST for handle in entry['instagram']))
  # Search public, indexed posts. This is never a logged-in Instagram feed,
  # never makes a snippet publication evidence, and retains search failures.
- selected=rotate(profiles,now,4)
+ midpoint=(len(profiles)+1)//2
+ selected=profiles[:midpoint] if now.hour<16 else profiles[midpoint:]
  return [f'"{city}" site:instagram.com "{handle}" vendors market' for city,handle in selected]+[
   f'"{city}" site:instagram.com "{intent}"' for city,intent in
   [('Raleigh','vendor call'),('Durham','vendors wanted'),('Cary','pop up'),('Carrboro','holiday market')]]
@@ -105,9 +106,8 @@ def search_results(now,opener=None):
  fallback_attempts=0;fallback_success=0;fallback_failures=0
  for query in rotate(empty_queries,now,MAX_FALLBACK_QUERIES):
   fallback_attempts+=1
-  city=query.split('"')[1]
   try:
-   found=html_search(f'{city} North Carolina vendor application market {now.year}',opener)
+   found=html_search(query,opener)
    if found:fallback_success+=1;hits.update(found)
    else:fallback_failures+=1
   except (OSError,ValueError):fallback_failures+=1

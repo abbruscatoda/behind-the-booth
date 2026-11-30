@@ -1,4 +1,5 @@
 import copy, unittest
+from unittest.mock import patch
 from datetime import datetime,timezone,timedelta
 from community_discovery import verify_research_lead,date_attested,official_url,SOURCES,Uncertain
 from verifier import valid_url
@@ -93,6 +94,16 @@ class CommunityTests(unittest.TestCase):
   self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'open')
   receipt['text']+=' Waiting list only. Applications have closed.'
   self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'closed')
+ def test_organizer_linked_vendor_forms_become_distinct_private_hints(self):
+  from community_discovery import website_hints
+  from verifier import Document
+  class Pages:
+   def get(self,url):return Document('<a href="https://forms.gle/abcdefg">Vendor/author application May 1</a><a href="https://forms.gle/abcdefh">Vendor application May 22</a><a href="https://forms.gle/abcdefi">Attendee tickets</a>'),'hash'
+  with patch('community_discovery.WATCHLIST',[SOURCES['oak-ink-tap-yard']]):
+   hints,failures=website_hints(Pages())
+  self.assertEqual(len(hints),2)
+  self.assertFalse(failures)
+  self.assertTrue(all(not h['proposal'] and not h['receipts'] for h in hints))
  def test_reviewed_website_roots_are_fetchable_and_query_scoped(self):
   for source in SOURCES.values():
    for url in source['sources']:self.assertTrue(valid_url(url),url)
