@@ -46,6 +46,13 @@ class RegionalTests(unittest.TestCase):
   searches=regional.social_queries(NOW.replace(hour=13))+regional.social_queries(NOW.replace(hour=16))
   for entry in WATCHLIST:
    for handle in entry['instagram']:self.assertTrue(any('"'+handle+'"' in query for query in searches))
+ def test_reviewed_instagram_post_is_a_hint_even_without_city_in_caption(self):
+  query=next(q for q in regional.social_queries(NOW.replace(hour=13))+regional.social_queries(NOW.replace(hour=16)) if '"bullcitytreasurehunt"' in q)
+  url='https://www.instagram.com/p/abc123/'
+  self.assertTrue(regional.relevant_result(url,'bullcitytreasurehunt','Applications open for Lover Grl market',query))
+  self.assertFalse(regional.relevant_result(url,'unrelated account','Applications open for a market in Greensboro NC',query))
+  self.assertFalse(regional.relevant_result('https://www.instagram.com/bullcitytreasurehunt/','bullcitytreasurehunt','Market',query))
+  self.assertFalse(regional.relevant_result(url,'bullcitytreasurehunt','A pleasant sunset',query))
  def test_generic_tourism_search_result_is_not_an_actionable_lead(self):
   hits,_=regional.search_results(NOW,Search(b'<rss><channel><item><title>Raleigh Wikipedia</title><description>Capital city of North Carolina</description><link>https://en.wikipedia.org/wiki/Raleigh</link></item></channel></rss>'))
   self.assertFalse(hits)

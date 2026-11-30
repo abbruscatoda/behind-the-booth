@@ -26,7 +26,10 @@ def social_queries(now):
  # never makes a snippet publication evidence, and retains search failures.
  midpoint=(len(profiles)+1)//2
  selected=profiles[:midpoint] if now.hour<16 else profiles[midpoint:]
- return [f'"{city}" site:instagram.com "{handle}" vendors market' for city,handle in selected]+[
+ # Geographic words frequently appear only on a flyer. An exact reviewed
+ # handle is a stronger discovery anchor than requiring city + "vendors market".
+ # These hits remain private search hints until the venue and current call are read.
+ return [f'site:instagram.com "{handle}" ("vendor call" OR "vendors wanted" OR "applications open" OR "market" OR "pop-up")' for city,handle in selected]+[
   f'"{city}" site:instagram.com "{intent}"' for city,intent in
   [('Raleigh','vendor call'),('Durham','vendors wanted'),('Cary','pop up'),('Carrboro','holiday market')]]
 
@@ -49,10 +52,23 @@ def relevant_result(url,title,description,query):
  from discovery import SOURCES
  from verifier import canonical_event,canonical_application
  text=title+' '+description
+ # An indexed post from a known local account can reveal an event even if
+ # the search excerpt omits the city or vendor call terms from the image.
+ # Never let a profile or unknown account qualify by this route.
+ p=urlparse(url)
+ handle_match=re.match(r'^site:instagram\.com "([a-zA-Z0-9._]+)" ',query)
+ if handle_match and p.hostname in {'instagram.com','www.instagram.com'} and re.fullmatch(r'/(?:p|reel)/[A-Za-z0-9_-]+/?',p.path):
+  from community_discovery import WATCHLIST
+  handle=handle_match.group(1)
+  known=any(handle in entry['instagram'] for entry in WATCHLIST)
+  if known and re.search(r'(?<![\w.])'+re.escape(handle)+r'(?![\w.])',text,re.I):
+   return bool(re.search(r'\b(?:vendors?|applications?|artists?|makers?|markets?|festivals?|pop.up|book fair|craft fair)\b',text,re.I))
+ # For broad results retain the existing regional evidence requirement.
  topic=bool(re.search(r'\b(?:vendors?|artisan|craft|farmers?|market|markets|festival|pop.up|food.truck)\b',text,re.I))
  if not topic:return False
  if canonical_event(url) or canonical_application(url):return True
  if urlparse(url).hostname in {urlparse(root).hostname for _,_,root in SOURCES}:return True
+ if handle_match:return False
  city=query.split('"')[1]
  return bool(re.search(r'\b(?:vendors?|applications?|call for artists|sell with us)\b',text,re.I)
              and re.search(r'\b'+re.escape(city)+r'\b',text,re.I)

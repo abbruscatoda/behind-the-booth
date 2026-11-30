@@ -214,7 +214,10 @@
     "sources": [],
     "instagram": [
       "theshopkiki",
-      "hangingholly"
+      "hangingholly",
+      "thisisraleigh",
+      "storybound.raleigh",
+      "bizarre__bazaar"
     ],
     "venue_terms": [],
     "publish": false
@@ -371,5 +374,18 @@
     ],
     "publish": true,
     "market_url": "https://ccs-raleigh.com/events/"
+  },
+  {
+    "key": "chapel-hill-community-discovery",
+    "organizer": "Chapel Hill community discovery",
+    "city": "Chapel Hill",
+    "market_name": "Chapel Hill community discovery",
+    "slug": "chapel-hill-community-discovery",
+    "sources": [],
+    "instagram": [
+      "southerncryptid"
+    ],
+    "venue_terms": [],
+    "publish": false
   }
 ]
