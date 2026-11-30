@@ -24,8 +24,10 @@ test('community calls preserve evidence, membership, expiry and moderation bound
  await db.exec(await readFile(new URL(hintUpdate,dir),'utf8'));
  const sources=JSON.parse(await readFile(new URL('./opportunity-research/community_sources.json',import.meta.url),'utf8'));
  const now=(await db.query('select now()::text as v')).rows[0].v;
- const day=(await db.query("select (current_date+12)::text as v")).rows[0].v;
- const opening=(await db.query("select (current_date+2)::text as v")).rows[0].v;
+ // Match the site's application cutoff and opening-date rules in Eastern time.
+ const localDateSql="(now() at time zone 'America/New_York')::date";
+ const day=(await db.query(`select (${localDateSql}+12)::text as v`)).rows[0].v;
+ const opening=(await db.query(`select (${localDateSql}+2)::text as v`)).rows[0].v;
  const event='https://www.songbird.bar/calendar/holiday-market';
  const c={market_slug:'east-end-the-market-at-songbird',market_name:'East End: THE Market at Songbird',organizer:'Songbird',city:'Raleigh',state:'NC',title:'Songbird Holiday Market',venue:'1020 E Whitaker Mill Rd',starts_on:day,ends_on:day,schedule_type:'dated_event',source_url:event,application_url:event,application_method:'email',application_contact:'vendors@songbird.bar',deadline:null,booth_fee:null,application_fee:null,deposit:null,categories:[],availability:'open',fee_notes:'Fees are not published.',eligibility:'Organizer selection is required.',research_notes:'Exact event, source and vendor email invitation were independently read.'};
  const text='Songbird Holiday Market, Raleigh, at 1020 E Whitaker Mill Rd. Vendor applications accepted by email. Email vendors@songbird.bar to apply. Organizer approval is required.';
@@ -88,7 +90,7 @@ test('community calls preserve evidence, membership, expiry and moderation bound
  await t.test('opening day needs new verification instead of automatically claiming open',async()=>{
   await publish({...result,candidate:{...c,availability:'announced',opens_on:opening}});
   const before=await query('select public.btb_public_opportunities() as result');assert.equal(before.items.find(x=>x.id===id).effective_status,'announced');
-  await db.query('update public.vendor_opportunities set opens_on=current_date where id=$1',[id]);
+  await db.query(`update public.vendor_opportunities set opens_on=${localDateSql} where id=$1`,[id]);
   const due=await query('select public.btb_public_opportunities() as result');assert.equal(due.items.find(x=>x.id===id).effective_status,'needs_recheck');
  });
  await t.test('conditional booth options retain amounts, conditions and source privacy',async()=>{
