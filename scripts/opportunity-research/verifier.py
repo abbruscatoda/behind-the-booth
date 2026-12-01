@@ -56,7 +56,7 @@ HOSTS.update({'www.theoptimistraleigh.com','www.songbird.bar','www.nomadascoffee
  'www.zapplication.org','www.caryquilting.com','www.paperandstarsstudio.com',
  'www.houseofblossomandbone.com','ccs-raleigh.com',
  'brightsidebooksandwine.com','www.brightsidebooksandwine.com','flex-club.com','www.flex-club.com',
- 'www.wolfeandporter.com','wolfeandporter.com','downtownsmithfield.com','www.downtownsmithfield.com'})
+ 'www.wolfeandporter.com','wolfeandporter.com'})
 MAX_SOURCE_BYTES=4_000_000
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 def norm(value):return re.sub(r'[^a-z0-9]','',value.lower())
@@ -65,7 +65,6 @@ def valid_url(url):
  p=urlparse(url)
  if p.hostname in {'brightsidebooksandwine.com','www.brightsidebooksandwine.com','flex-club.com','www.flex-club.com'} and (p.path.rstrip('/') or p.query):return False
  if p.hostname in {'www.wolfeandporter.com','wolfeandporter.com'} and (p.path.rstrip('/')!='/events' or p.query):return False
- if p.hostname in {'downtownsmithfield.com','www.downtownsmithfield.com'} and (not re.fullmatch(r'/events-calendar/[a-z0-9-]+/?',p.path) or p.query):return False
  if p.hostname=='www.paperandstarsstudio.com' and (p.path.rstrip('/') not in {'/apply','/rsvp'} or p.query):return False
  if p.hostname=='www.houseofblossomandbone.com' and (p.path.rstrip('/') not in {'/ncfaeriefestival','/vendors','/vendoragreement'} or p.query):return False
  if p.hostname=='ccs-raleigh.com' and (not re.fullmatch(r'/events/(?:[a-z0-9-]+/?)?',p.path) or p.query):return False

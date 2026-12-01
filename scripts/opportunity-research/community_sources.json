@@ -444,23 +444,6 @@
     "publish": false
   },
   {
-    "key": "smithfield-downtown-christmas",
-    "organizer": "Downtown Smithfield Development Corporation",
-    "city": "Smithfield",
-    "market_name": "Kick Off to Christmas Tree Lighting and Holiday Market",
-    "slug": "smithfield-kick-off-to-christmas",
-    "sources": [
-      "https://downtownsmithfield.com/events-calendar/kick-off-to-christmas/",
-      "https://www.eventeny.com/events/kick-off-to-christmas-tree-lighting-holiday-market-34280/"
-    ],
-    "instagram": [],
-    "venue_terms": [
-      "Third Street",
-      "Smithfield"
-    ],
-    "publish": false
-  },
-  {
     "key": "flex-raleigh",
     "organizer": "FLEX Nightclub",
     "city": "Raleigh",

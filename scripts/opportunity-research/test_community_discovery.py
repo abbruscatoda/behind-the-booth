@@ -116,6 +116,12 @@ class CommunityTests(unittest.TestCase):
   self.assertEqual(len(hints),2)
   self.assertFalse(failures)
   self.assertTrue(all(not h['proposal'] and not h['receipts'] for h in hints))
+ def test_watchlist_respects_registry_cities_and_unique_keys(self):
+  from verifier import CITIES
+  from community_discovery import WATCHLIST
+  self.assertEqual(len(WATCHLIST),len(SOURCES))
+  self.assertTrue(all(source['city'].lower() in CITIES for source in WATCHLIST))
+  self.assertLessEqual(sum(min(2,len(source['sources'])) for source in WATCHLIST),48)
  def test_reviewed_website_roots_are_fetchable_and_query_scoped(self):
   for source in SOURCES.values():
    for url in source['sources']:self.assertTrue(valid_url(url),url)
