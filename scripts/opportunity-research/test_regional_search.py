@@ -63,6 +63,53 @@ class RegionalTests(unittest.TestCase):
    self.assertFalse(regional.relevant_result('https://www.instagram.com/p/abc123/','unrelated account',caption,query))
    self.assertFalse(regional.relevant_result('https://www.instagram.com/p/abc123/',handle,'A pleasant sunset',query))
    self.assertTrue(all(not s['publish'] for s in WATCHLIST if handle in s['instagram']))
+ def test_broad_social_rotation_covers_every_policy_city(self):
+  seen=set()
+  for i in range(6):
+   for q in regional.broad_social_queries(NOW+timedelta(hours=12*i)):
+    seen.add(q.split('"')[1].lower())
+  self.assertEqual(seen,CITIES)
+  self.assertTrue(all(len(regional.broad_social_queries(NOW+timedelta(days=i)))==4 for i in range(4)))
+ def test_broad_social_find_unknown_vendor_schedule_with_local_context(self):
+  query='"Raleigh" North Carolina site:instagram.com "market schedule"'
+  post='https://www.instagram.com/p/localMaker/'
+  self.assertTrue(regional.relevant_result(post,'New local maker','December markets in Raleigh, NC!',query))
+  self.assertTrue(regional.relevant_result(post,'New local maker','See our upcoming markets #raleighnc',query))
+  self.assertFalse(regional.relevant_result(post,'New local maker','December markets in Raleigh, Mississippi',query))
+  self.assertFalse(regional.relevant_result(post,'New local maker','Upcoming markets',query))
+  self.assertFalse(regional.relevant_result('https://www.instagram.com/newlocalmaker/','New local maker','December markets in Raleigh, NC',query))
+  self.assertFalse(regional.relevant_result('https://unrelated.example/events','New local maker','December markets in Raleigh, NC',query))
+ def test_canonical_instagram_post_deduplicates_tracking_and_rejects_profiles(self):
+  self.assertEqual(regional.instagram_post_url('https://instagram.com/p/abc123/?igsh=test'),'https://www.instagram.com/p/abc123/')
+  self.assertEqual(regional.instagram_post_url('https://www.instagram.com/reel/abc123'),'https://www.instagram.com/reel/abc123/')
+  self.assertIsNone(regional.instagram_post_url('https://www.instagram.com/profile/'))
+ def test_unknown_instagram_hints_survive_separately_without_fetch_or_publication(self):
+  hits={f'https://www.instagram.com/p/example{i}/':'Local market flyer' for i in range(20)}
+  hits['https://unknown-organizer.example/market']='Local market'
+  pages=Pages({})
+  with patch.object(regional,'search_results',return_value=(hits,{})):
+   leads,events,stats=regional.discover_regional(pages,NOW,discovery.SOURCES,{})
+  self.assertFalse(pages.calls);self.assertFalse(leads);self.assertFalse(events)
+  self.assertEqual(stats['instagram_post_count'],20)
+  self.assertEqual(len(stats['instagram_post_hints']),12)
+  self.assertEqual(stats['unapproved_source_count'],1)
+ def test_social_fallback_uses_scoped_result_snippet(self):
+  class Engine:
+   def open(self,request,timeout):
+    r=Reply(b'<div class="result"><a class="result__a" href="https://www.instagram.com/p/localMaker/?igsh=x">New local maker</a><div class="result__snippet">December markets in Raleigh, NC</div></div><div class="result"><a class="result__a" href="https://www.instagram.com/p/elsewhere/">Unrelated</a><div class="result__snippet">Markets in Raleigh, Mississippi</div></div>')
+    r.url='https://html.duckduckgo.com/html/'
+    return r
+  query='"Raleigh" North Carolina site:instagram.com "market schedule"'
+  self.assertEqual(regional.html_search(query,Engine()),{'https://www.instagram.com/p/localMaker/':'New local maker'})
+ def test_profile_query_budget_stays_bounded_as_network_grows(self):
+  profiles=[{'key':'vendor-reposts','instagram':[f'maker{i}' for i in range(80)]}]
+  seen=set()
+  with patch('community_discovery.WATCHLIST',profiles):
+   for i in range(8):
+    queries=regional.social_queries(NOW+timedelta(hours=12*i))
+    self.assertLessEqual(len(queries),20)
+    seen.update(q.split('"')[1] for q in queries if q.startswith(regional.IG_SITE))
+  self.assertEqual(seen,set(profiles[0]['instagram']))
  def test_generic_tourism_search_result_is_not_an_actionable_lead(self):
   hits,_=regional.search_results(NOW,Search(b'<rss><channel><item><title>Raleigh Wikipedia</title><description>Capital city of North Carolina</description><link>https://en.wikipedia.org/wiki/Raleigh</link></item></channel></rss>'))
   self.assertFalse(hits)
@@ -82,7 +129,9 @@ class RegionalTests(unittest.TestCase):
   hits,stats=regional.search_results(NOW,Engines())
   self.assertIn(ROOT,hits)
   self.assertEqual(stats['fallback_queries_attempted'],6)
-  self.assertEqual(stats['fallback_queries_with_results'],6)
+  self.assertEqual(stats['fallback_queries_with_results'],3)
+  self.assertEqual(stats['instagram_fallback_queries_attempted'],3)
+  self.assertEqual(stats['instagram_fallback_queries_with_results'],0)
  def test_html_fallback_drops_unsafe_targets_and_interstitials(self):
   class Engine:
    def open(self,request,timeout):

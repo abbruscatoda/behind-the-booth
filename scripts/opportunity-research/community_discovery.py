@@ -177,34 +177,41 @@ def research_inbox(db,now=None,dry_run=False):
  if notes and not dry_run:db.rpc('btb_research_community_hints',{'p_hints':[{'id':row['id'],'reason':row['reason']} for row in notes if row['id']]})
  return results,{'watchlist_sources':len(WATCHLIST),'inbox_checked':len(context.get('leads',[])[:40]),'verified_calls':len(results),'unconfirmed':notes[:20]}
 
-def website_hints(fetcher):
+MAX_WEBSITE_ROOT_QUERIES=48
+
+def website_root_queries(now=None):
+ """Rotate bounded source reads so an expanding registry cannot starve later entries."""
+ from regional_search import rotate
+ roots=[(source,root) for source in WATCHLIST for root in source['sources'][:2]]
+ return rotate(roots,now or datetime.now(timezone.utc),MAX_WEBSITE_ROOT_QUERIES)
+
+def website_hints(fetcher,now=None):
  """Independent request budget for reviewed venues and public embedded captions."""
  from discovery import is_safe_lead_url
  from verifier import valid_url
  leads=[];failures=[];seen=set()
- for source in WATCHLIST:
-  for root in source['sources'][:2]:
-   try:
-    doc,_=fetcher.get(root)
-    # Retain individual application links, even when the organizer's page
-    # has no separate vendor-call paragraph. These remain research hints.
-    for node in doc.root.walk():
-     if node.tag!='a' or not node.attrs.get('href'):continue
-     label=node.text()
-     target=urljoin(root,node.attrs['href'])
-     if not re.search(r'\b(?:vendor|author|artist|maker|wait(?:ing)?[ -]?list)\b',label,re.I) or not re.search(r'\b(?:application|apply|registration|wait(?:ing)?[ -]?list)\b',label,re.I):continue
-     identity=(source['key'],target)
-     if identity in seen or target==root or not is_safe_lead_url(target) or not valid_url(target):continue
-     seen.add(identity)
-     leads.append({'source_key':source['key'],'target_url':target,'title':label[:160],
-       'notes':'Organizer-linked application lead: '+label[:1400],'proposal':{},'receipts':[]})
-     if len(leads)>=60:return leads,failures
-    for node in doc.root.walk():
-     text=node.attrs.get('alt','') if node.tag=='img' else node.text() if node.tag in {'p','h1','h2','h3'} else ''
-     if not CALL.search(text) and not CLOSED.search(text):continue
-     leads.append({'source_key':source['key'],'target_url':root,'title':source['market_name'],
-       'notes':text[:1400],'proposal':{},'receipts':[]})
-     if len(leads)>=60:return leads,failures
-     break
-   except Exception as error:failures.append({'source':source['key'],'url':root,'reason':source_error(error)})
+ for source,root in website_root_queries(now):
+  try:
+   doc,_=fetcher.get(root)
+   # Retain individual application links, even when the organizer's page
+   # has no separate vendor-call paragraph. These remain research hints.
+   for node in doc.root.walk():
+    if node.tag!='a' or not node.attrs.get('href'):continue
+    label=node.text()
+    target=urljoin(root,node.attrs['href'])
+    if not re.search(r'\b(?:vendor|author|artist|maker|wait(?:ing)?[ -]?list)\b',label,re.I) or not re.search(r'\b(?:application|apply|registration|wait(?:ing)?[ -]?list)\b',label,re.I):continue
+    identity=(source['key'],target)
+    if identity in seen or target==root or not is_safe_lead_url(target) or not valid_url(target):continue
+    seen.add(identity)
+    leads.append({'source_key':source['key'],'target_url':target,'title':label[:160],
+      'notes':'Organizer-linked application lead: '+label[:1400],'proposal':{},'receipts':[]})
+    if len(leads)>=60:return leads,failures
+   for node in doc.root.walk():
+    text=node.attrs.get('alt','') if node.tag=='img' else node.text() if node.tag in {'p','h1','h2','h3'} else ''
+    if not CALL.search(text) and not CLOSED.search(text):continue
+    leads.append({'source_key':source['key'],'target_url':root,'title':source['market_name'],
+      'notes':text[:1400],'proposal':{},'receipts':[]})
+    if len(leads)>=60:return leads,failures
+    break
+  except Exception as error:failures.append({'source':source['key'],'url':root,'reason':source_error(error)})
  return leads,failures

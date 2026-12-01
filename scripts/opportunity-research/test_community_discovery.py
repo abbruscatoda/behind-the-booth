@@ -121,7 +121,18 @@ class CommunityTests(unittest.TestCase):
   from community_discovery import WATCHLIST
   self.assertEqual(len(WATCHLIST),len(SOURCES))
   self.assertTrue(all(source['city'].lower() in CITIES for source in WATCHLIST))
-  self.assertLessEqual(sum(min(2,len(source['sources'])) for source in WATCHLIST),48)
+  from community_discovery import website_root_queries
+  self.assertLessEqual(len(website_root_queries(NOW)),48)
+ def test_website_queries_rotate_as_registry_grows(self):
+  from community_discovery import website_root_queries
+  fake=[{'key':f'venue{i}','sources':[f'https://example.com/{i}']} for i in range(90)]
+  seen=set()
+  with patch('community_discovery.WATCHLIST',fake):
+   for i in range(4):
+    roots=website_root_queries(NOW+timedelta(hours=12*i))
+    self.assertLessEqual(len(roots),48)
+    seen.update(source['key'] for source,_ in roots)
+  self.assertEqual(seen,{source['key'] for source in fake})
  def test_reviewed_website_roots_are_fetchable_and_query_scoped(self):
   for source in SOURCES.values():
    for url in source['sources']:self.assertTrue(valid_url(url),url)

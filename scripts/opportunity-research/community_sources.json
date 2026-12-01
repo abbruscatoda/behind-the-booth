@@ -220,7 +220,14 @@
       "bizarre__bazaar",
       "yggthreads",
       "emberartisanstudio",
-      "ohemgee_stickers"
+      "ohemgee_stickers",
+      "warewarestudio",
+      "ambersattick",
+      "broken.spoke.farm",
+      "brutalsquid",
+      "quirkygrrrlmagic",
+      "rising_thistle",
+      "myrtlebeefarms"
     ],
     "venue_terms": [],
     "publish": false
@@ -503,6 +510,67 @@
     "instagram": [],
     "venue_terms": [
       "Depot"
+    ],
+    "publish": false
+  },
+  {
+    "key": "boylan-heights-artwalk",
+    "organizer": "Boylan Heights ArtWalk",
+    "city": "Raleigh",
+    "market_name": "Boylan Heights ArtWalk",
+    "slug": "boylan-heights-artwalk",
+    "sources": [
+      "https://www.boylanheightsartwalk.com/",
+      "https://www.boylanheightsartwalk.com/artwalk-application-guidelines"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Boylan Heights"
+    ],
+    "publish": false
+  },
+  {
+    "key": "theatre-raleigh-holiday-market",
+    "organizer": "Theatre Raleigh",
+    "city": "Raleigh",
+    "market_name": "Theatre Raleigh Holiday Artist Market",
+    "slug": "theatre-raleigh-holiday-artist-market",
+    "sources": [
+      "https://www.theatreraleigh.com/holiday-artist-market"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Theatre Raleigh"
+    ],
+    "publish": false
+  },
+  {
+    "key": "shop-stroll-triangle-town-center",
+    "organizer": "Shop and Stroll Markets",
+    "city": "Raleigh",
+    "market_name": "Southern Creatives Gift and Craft Market",
+    "slug": "southern-creatives-triangle-town-center",
+    "sources": [
+      "https://www.eventeny.com/company/shopandstrollmarkets/"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Triangle Town Center"
+    ],
+    "publish": false
+  },
+  {
+    "key": "bunny-hive-raleigh",
+    "organizer": "The Bunny Hive Raleigh",
+    "city": "Raleigh",
+    "market_name": "The Bunny Hive Raleigh Markets",
+    "slug": "bunny-hive-raleigh-markets",
+    "sources": [
+      "https://www.thebunnyhive.com/raleigh"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "711 W Lane"
     ],
     "publish": false
   }
