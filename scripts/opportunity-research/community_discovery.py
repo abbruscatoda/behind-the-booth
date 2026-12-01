@@ -16,7 +16,7 @@ SOURCES={entry['key']:entry for entry in WATCHLIST}
 POLICY='reviewed-community-call-v1'
 MONTHS='January February March April May June July August September October November December'.split()
 EMAIL=re.compile(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,240}[A-Za-z0-9])?\.[A-Za-z]{2,24}')
-CLOSED=re.compile(r'no longer accepting|applications?\s+(?:have\s+|are\s+)?closed|vendor\s+(?:spaces?\s+)?sold out|not accepting (?:any |new )?vendors',re.I)
+CLOSED=re.compile(r'no longer accepting|applications?\s+(?:have\s+|are\s+)?closed|vendor\s+(?:spaces?\s+)?sold out|all available price options\s+(?:are\s+)?sold out|(?:vendor\s+)?(?:registration|application)\s+(?:is\s+)?invite[ -]only|not accepting (?:any |new )?vendors',re.I)
 CALL=re.compile(r'call(?:ing)?\s+(?:for\s+)?(?:local\s+)?(?:vendors?|makers?|artists?)|(?:seeking|looking for|accepting|inviting)\s+(?:local\s+|new\s+)?(?:vendors?|makers?|artists?)|(?:vendor|artist)\s+(?:application|call|registration)|applications?\s+open|apply\s+(?:now|today|to vend|to this show)|become a vendor',re.I)
 WAITLIST_ONLY=re.compile(r'\b(?:wait(?:ing)?[ -]?list[ -]+only|only (?:accepting|taking) (?:applications? (?:for|to) )?(?:the )?wait(?:ing)?[ -]?list)\b',re.I)
 WAITLIST_FEE_WAIVED=re.compile(r'\b(?:do not pay (?:the |an )?application fee|(?:no|waived) application fee)\b.{0,85}\bwait(?:ing)?[ -]?list\b',re.I)

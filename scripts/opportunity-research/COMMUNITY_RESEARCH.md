@@ -8,6 +8,12 @@ The twice-daily worker divides all distinct reviewed Instagram handles between i
 
 The hosted RPC layer rejects bulk registry resets with SQLSTATE 21000. Community source resets and inbox reconciliation update one primary key at a time, matching the established official-source registry workaround. A local Postgres test alone does not reproduce this platform behavior; deployment verification must include a successful live worker/source-sync run.
 
+## Vendor attendance schedules and seasonal discovery
+
+Vendor month-at-a-glance flyers, "upcoming events", "where to find us" and market schedules are a separate discovery route. The exact-account searches for vendor-repost sources use those terms without requiring a vendor-call phrase, but a vendor's attendance never proves that an application is open. The research sweep should enumerate every local market named, look for its official organizer/venue and application hub, compare exact event dates to the directory/private inbox, and monitor the official source when intake has closed. Never publish an attendance flyer or an invitation-only registration as an open application.
+
+The December 1, 2026 audit identified gaps at Bright Side Books & Wine, Handcrafted Holiday Market, Apex Tree Lighting, Downtown Smithfield Christmas, FLEX and Wolfe & Porter. Keep these discovery-only identities in the watchlist; the vendor accounts yggthreads, emberartisanstudio and ohemgee_stickers are repost/discovery only. Patchwork and Apex Farmers Market have seasonal intake and should be monitored before their next application windows, particularly Patchwork's late-summer/early-fall holiday application period and Apex's January reopening. Triangle Pop-Up's spring/fall application cycle (January and May) merits checks ahead of those months. Treat each date and application status as a new verification, including changes to sold-out and invitation-only states; no closed/interest-only event should become a public opportunity. Smithfield is a nearby edge-of-region discovery source, not an automatic expansion of the geographic publication allowlist.
+
 ## Receipt contract
 
 A lead has `source_key`, canonical HTTPS `target_url`, `title`, `notes`, `proposal` and `receipts`. The research sweep writes only the private inbox in Supabase. The worker owns registry synchronization and publication.

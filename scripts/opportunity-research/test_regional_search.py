@@ -53,6 +53,16 @@ class RegionalTests(unittest.TestCase):
   self.assertFalse(regional.relevant_result(url,'unrelated account','Applications open for a market in Greensboro NC',query))
   self.assertFalse(regional.relevant_result('https://www.instagram.com/bullcitytreasurehunt/','bullcitytreasurehunt','Market',query))
   self.assertFalse(regional.relevant_result(url,'bullcitytreasurehunt','A pleasant sunset',query))
+ def test_vendor_schedule_caption_is_discovery_only_even_without_vendor_call(self):
+  from community_discovery import WATCHLIST
+  searches=regional.social_queries(NOW.replace(hour=13))+regional.social_queries(NOW.replace(hour=16))
+  for handle,caption in [('yggthreads','December events'),('emberartisanstudio','Upcoming events'),('ohemgee_stickers','November markets')]:
+   query=next(q for q in searches if '"'+handle+'"' in q)
+   self.assertIn('upcoming events',query)
+   self.assertTrue(regional.relevant_result('https://www.instagram.com/p/abc123/',handle,caption,query))
+   self.assertFalse(regional.relevant_result('https://www.instagram.com/p/abc123/','unrelated account',caption,query))
+   self.assertFalse(regional.relevant_result('https://www.instagram.com/p/abc123/',handle,'A pleasant sunset',query))
+   self.assertTrue(all(not s['publish'] for s in WATCHLIST if handle in s['instagram']))
  def test_generic_tourism_search_result_is_not_an_actionable_lead(self):
   hits,_=regional.search_results(NOW,Search(b'<rss><channel><item><title>Raleigh Wikipedia</title><description>Capital city of North Carolina</description><link>https://en.wikipedia.org/wiki/Raleigh</link></item></channel></rss>'))
   self.assertFalse(hits)

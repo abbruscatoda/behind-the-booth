@@ -217,7 +217,10 @@
       "hangingholly",
       "thisisraleigh",
       "storybound.raleigh",
-      "bizarre__bazaar"
+      "bizarre__bazaar",
+      "yggthreads",
+      "emberartisanstudio",
+      "ohemgee_stickers"
     ],
     "venue_terms": [],
     "publish": false
@@ -386,6 +389,138 @@
       "southerncryptid"
     ],
     "venue_terms": [],
+    "publish": false
+  },
+  {
+    "key": "bright-side-books-wine",
+    "organizer": "Bright Side Books & Wine",
+    "city": "Raleigh",
+    "market_name": "Bright Side Holiday Markets",
+    "slug": "bright-side-holiday-markets",
+    "sources": [
+      "https://brightsidebooksandwine.com/",
+      "https://linktr.ee/brightsidebooksandwine"
+    ],
+    "instagram": [
+      "brightsidebooksandwine"
+    ],
+    "venue_terms": [
+      "Bright Side",
+      "600 W Cabarrus"
+    ],
+    "publish": false
+  },
+  {
+    "key": "triangle-pop-up-fairgrounds",
+    "organizer": "Triangle Pop-Up",
+    "city": "Raleigh",
+    "market_name": "Handcrafted Holiday Market",
+    "slug": "handcrafted-holiday-market",
+    "sources": [
+      "https://www.trianglepopup.com/events/handcrafted%20holiday-nywwe"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "NC State Fairgrounds",
+      "Expo Center"
+    ],
+    "publish": false
+  },
+  {
+    "key": "apex-tree-lighting",
+    "organizer": "Town of Apex",
+    "city": "Apex",
+    "market_name": "Apex Tree Lighting Ceremony",
+    "slug": "apex-tree-lighting-ceremony",
+    "sources": [
+      "https://www.apexnc.org/1879/Tree-Lighting-Ceremony",
+      "https://www.apexnc.org/2055/Town-Organized-Event-Information"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Town Hall",
+      "73 Hunter"
+    ],
+    "publish": false
+  },
+  {
+    "key": "smithfield-downtown-christmas",
+    "organizer": "Downtown Smithfield Development Corporation",
+    "city": "Smithfield",
+    "market_name": "Kick Off to Christmas Tree Lighting and Holiday Market",
+    "slug": "smithfield-kick-off-to-christmas",
+    "sources": [
+      "https://downtownsmithfield.com/events-calendar/kick-off-to-christmas/",
+      "https://www.eventeny.com/events/kick-off-to-christmas-tree-lighting-holiday-market-34280/"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Third Street",
+      "Smithfield"
+    ],
+    "publish": false
+  },
+  {
+    "key": "flex-raleigh",
+    "organizer": "FLEX Nightclub",
+    "city": "Raleigh",
+    "market_name": "FLEX Raleigh Pop-Up Discovery",
+    "slug": "flex-raleigh-pop-up-discovery",
+    "sources": [
+      "https://flex-club.com/"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "615 W Hargett"
+    ],
+    "publish": false
+  },
+  {
+    "key": "wolfe-porter-raleigh",
+    "organizer": "Wolfe & Porter",
+    "city": "Raleigh",
+    "market_name": "Wolfe & Porter Vintage and Makers Market",
+    "slug": "wolfe-porter-vintage-makers-market",
+    "sources": [
+      "https://www.wolfeandporter.com/events"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "905 W Morgan"
+    ],
+    "publish": false
+  },
+  {
+    "key": "patchwork-durham-armory",
+    "organizer": "The Patchwork Market",
+    "city": "Durham",
+    "market_name": "The Patchwork Market",
+    "slug": "the-patchwork-market",
+    "sources": [
+      "https://thepatchworkmarket.com/applytobeavendor/"
+    ],
+    "instagram": [
+      "patchworkmarket"
+    ],
+    "venue_terms": [
+      "Durham Armory"
+    ],
+    "publish": false
+  },
+  {
+    "key": "apex-farmers-seasonal-discovery",
+    "organizer": "Apex Farmers Market & Local Food Alliance",
+    "city": "Apex",
+    "market_name": "Apex Farmers Market",
+    "slug": "apex-farmers-market",
+    "sources": [
+      "https://www.apexfarmersmarket.com/apply",
+      "https://www.apexfarmersmarket.com/applicationclose"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Depot"
+    ],
     "publish": false
   }
 ]

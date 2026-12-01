@@ -29,7 +29,15 @@ def social_queries(now):
  # Geographic words frequently appear only on a flyer. An exact reviewed
  # handle is a stronger discovery anchor than requiring city + "vendors market".
  # These hits remain private search hints until the venue and current call are read.
- return [f'site:instagram.com "{handle}" ("vendor call" OR "vendors wanted" OR "applications open" OR "market" OR "pop-up")' for city,handle in selected]+[
+ vendor_handles={handle for entry in WATCHLIST if entry['key']=='vendor-reposts' for handle in entry['instagram']}
+ def exact_query(handle):
+  terms='"vendor call" OR "vendors wanted" OR "applications open" OR "market" OR "pop-up"'
+  if handle in vendor_handles:
+   # Vendor attendance announcements often never mention applications. They
+   # reveal markets to research, not evidence that a booth can be booked.
+   terms=f'''"market" OR "pop-up" OR "upcoming events" OR "where to find us" OR "market schedule" OR "{now.strftime('%B')} events"'''
+  return f'site:instagram.com "{handle}" ({terms})'
+ return [exact_query(handle) for city,handle in selected]+[
   f'"{city}" site:instagram.com "{intent}"' for city,intent in
   [('Raleigh','vendor call'),('Durham','vendors wanted'),('Cary','pop up'),('Carrboro','holiday market')]]
 
@@ -62,7 +70,10 @@ def relevant_result(url,title,description,query):
   handle=handle_match.group(1)
   known=any(handle in entry['instagram'] for entry in WATCHLIST)
   if known and re.search(r'(?<![\w.])'+re.escape(handle)+r'(?![\w.])',text,re.I):
-   return bool(re.search(r'\b(?:vendors?|applications?|artists?|makers?|markets?|festivals?|pop.up|book fair|craft fair)\b',text,re.I))
+   topic=bool(re.search(r'\b(?:vendors?|applications?|artists?|makers?|markets?|festivals?|pop.up|book fair|craft fair)\b',text,re.I))
+   if topic:return True
+   vendor_repost=any(entry['key']=='vendor-reposts' and handle in entry['instagram'] for entry in WATCHLIST)
+   return vendor_repost and bool(re.search(r'\b(?:upcoming events|where to find us|market schedule|(?:January|February|March|April|May|June|July|August|September|October|November|December) events)\b',text,re.I))
  # For broad results retain the existing regional evidence requirement.
  topic=bool(re.search(r'\b(?:vendors?|artisan|craft|farmers?|market|markets|festival|pop.up|food.truck)\b',text,re.I))
  if not topic:return False

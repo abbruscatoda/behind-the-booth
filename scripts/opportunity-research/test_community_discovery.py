@@ -53,6 +53,12 @@ class CommunityTests(unittest.TestCase):
  def test_closed_override_beats_apply_today_and_cannot_be_open(self):
   item=lead();item['receipts'][1]['text']+=' UPDATE: APPLICATIONS HAVE CLOSED AS OF 11/16. APPLY TODAY!'
   self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'closed')
+ def test_all_sold_out_and_invite_only_override_apply_now(self):
+  for notice in ('All available price options are sold out','Registration Invite only'):
+   item=lead('form');item['receipts'][1]['text']+=' Apply now. '+notice
+   self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'closed')
+  item=lead('form');item['receipts'][1]['text']+=' Corner booth sold out.'
+  self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'open')
  def test_announcement_does_not_become_open_on_its_opening_date_without_new_form_proof(self):
   item=lead('form');item['proposal']['opens_on']='2026-12-01';item['receipts'][1].update(text='Songbird Holiday Market vendor application. December 12, 2026. Applications open December 1, 2026. Vendor fee $40.',form_state='not_open')
   self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'announced')
