@@ -573,5 +573,23 @@
       "711 W Lane"
     ],
     "publish": false
+  },
+  {
+    "key": "rebus-sunday-funday-raleigh",
+    "organizer": "Rebus Works",
+    "city": "Raleigh",
+    "market_name": "Rebus Sunday Funday Market",
+    "slug": "rebus-sunday-funday-market",
+    "sources": [
+      "https://www.rebusworks.us/sundayfundaymarket",
+      "https://www.rebusworks.us/calendar",
+      "https://docs.google.com/forms/d/e/1FAIpQLScWtv5nrfs2Cg3rLj8i9V9R0szHPfRGBlj_GRqH7vaXDZvbgg/viewform"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Rebus Works"
+    ],
+    "publish": true,
+    "market_url": "https://www.rebusworks.us/sundayfundaymarket"
   }
 ]
