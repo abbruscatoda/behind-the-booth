@@ -142,7 +142,7 @@ class CommunityTests(unittest.TestCase):
   fake=[{'key':f'venue{i}','sources':[f'https://example.com/{i}']} for i in range(90)]
   seen=set()
   with patch('community_discovery.WATCHLIST',fake):
-   for day in (NOW+timedelta(days=1),NOW+timedelta(days=3)):
+   for day in (NOW,NOW+timedelta(days=1)):
     roots=website_root_queries(day)
     self.assertLessEqual(len(roots),48)
     seen.update(source['key'] for source,_ in roots)

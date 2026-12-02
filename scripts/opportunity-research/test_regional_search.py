@@ -15,7 +15,7 @@ EVENT='https://popupraleigh.com/2026/11/19/holiday-markets/'
 FORM='https://forms.gle/NSUe3V11UyUW3K997'
 
 def search_dates(count):
- return [MONDAY+timedelta(weeks=i//3,days=2*(i%3)) for i in range(count)]
+ return [MONDAY+timedelta(days=i) for i in range(count)]
 
 class Pages:
  requests=0;limit=480
