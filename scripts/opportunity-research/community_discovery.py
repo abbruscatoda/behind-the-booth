@@ -165,7 +165,9 @@ def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None):
  for lead in context.get('leads',[])[:40]:
   if opportunity_keys is not None:
    proposal=lead.get('proposal')
-   if not isinstance(proposal,dict) or (proposal.get('application_url'),proposal.get('starts_on')) not in opportunity_keys:continue
+   if not isinstance(proposal,dict):continue
+   key=(proposal.get('application_url'),proposal.get('starts_on'))
+   if not all(isinstance(value,str) for value in key) or key not in opportunity_keys:continue
   # Only a new primary read may renew a published listing. Routine hints can
   # advance last_seen without refreshing the evidence itself.
   if lead.get('state') in {'published','closed'} and lead.get('last_checked_at'):
