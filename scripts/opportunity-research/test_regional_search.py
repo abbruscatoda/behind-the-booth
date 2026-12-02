@@ -9,9 +9,14 @@ import regional_search as regional
 import calendar_research as calendar
 
 NOW=datetime(2026,11,20,17,tzinfo=timezone.utc)
+MONDAY=datetime(2026,11,23,13,17,tzinfo=timezone.utc)
 ROOT='https://popupraleigh.com/9-2/'
 EVENT='https://popupraleigh.com/2026/11/19/holiday-markets/'
 FORM='https://forms.gle/NSUe3V11UyUW3K997'
+
+def search_dates(count):
+ return [MONDAY+timedelta(weeks=i//3,days=2*(i%3)) for i in range(count)]
+
 class Pages:
  requests=0;limit=480
  def __init__(self,pages):self.pages=pages;self.calls=[]
@@ -35,7 +40,7 @@ class RegionalTests(unittest.TestCase):
   for city in CITIES:self.assertIn(city,text)
   self.assertEqual(len(regional.queries(NOW)),24)
   self.assertIn('2027',text)
-  self.assertNotEqual(regional.queries(NOW),regional.queries(NOW+timedelta(days=1)))
+  self.assertNotEqual(regional.queries(NOW),regional.queries(MONDAY))
  def test_rss_search_is_not_limited_to_eventeny(self):
   feed=Search(('<rss><channel><item><title>Holiday market</title><link>'+EVENT+'</link></item></channel></rss>').encode())
   hits,stats=regional.search_results(NOW,feed)
@@ -47,8 +52,8 @@ class RegionalTests(unittest.TestCase):
   slots=(len(handles)+regional.MAX_PROFILE_QUERIES-1)//regional.MAX_PROFILE_QUERIES
   searches=[
    query
-   for slot in range(max(2,slots))
-   for query in regional.social_queries((NOW+timedelta(days=slot//2)).replace(hour=(13,16)[slot%2]))
+   for day in search_dates(slots)
+   for query in regional.social_queries(day)
    if query.startswith(regional.IG_SITE)
   ]
   self.assertEqual({query.split('"')[1] for query in searches},handles)
@@ -62,7 +67,8 @@ class RegionalTests(unittest.TestCase):
   self.assertFalse(regional.relevant_result(url,'bullcitytreasurehunt','A pleasant sunset',query))
  def test_vendor_schedule_caption_is_discovery_only_even_without_vendor_call(self):
   from community_discovery import WATCHLIST
-  searches=[query for slot in range(4) for query in regional.social_queries((NOW+timedelta(days=slot//2)).replace(hour=(13,16)[slot%2]))]
+  slots=(len({handle for entry in WATCHLIST for handle in entry['instagram']})+regional.MAX_PROFILE_QUERIES-1)//regional.MAX_PROFILE_QUERIES
+  searches=[query for day in search_dates(slots) for query in regional.social_queries(day)]
   for handle,caption in [('yggthreads','December events'),('emberartisanstudio','Upcoming events'),('ohemgee_stickers','November markets')]:
    query=next(q for q in searches if '"'+handle+'"' in q)
    self.assertIn('upcoming events',query)
@@ -72,11 +78,11 @@ class RegionalTests(unittest.TestCase):
    self.assertTrue(all(not s['publish'] for s in WATCHLIST if handle in s['instagram']))
  def test_broad_social_rotation_covers_every_policy_city(self):
   seen=set()
-  for i in range(6):
-   for q in regional.broad_social_queries(NOW+timedelta(hours=12*i)):
+  for day in search_dates(6):
+   for q in regional.broad_social_queries(day):
     seen.add(q.split('"')[1].lower())
   self.assertEqual(seen,CITIES)
-  self.assertTrue(all(len(regional.broad_social_queries(NOW+timedelta(days=i)))==4 for i in range(4)))
+  self.assertTrue(all(len(regional.broad_social_queries(day))==4 for day in search_dates(6)))
  def test_broad_social_find_unknown_vendor_schedule_with_local_context(self):
   query='"Raleigh" North Carolina site:instagram.com "market schedule"'
   post='https://www.instagram.com/p/localMaker/'
@@ -112,8 +118,8 @@ class RegionalTests(unittest.TestCase):
   profiles=[{'key':'vendor-reposts','instagram':[f'maker{i}' for i in range(80)]}]
   seen=set()
   with patch('community_discovery.WATCHLIST',profiles):
-   for i in range(8):
-    queries=regional.social_queries(NOW+timedelta(hours=12*i))
+   for day in search_dates(5):
+    queries=regional.social_queries(day)
     self.assertLessEqual(len(queries),20)
     seen.update(q.split('"')[1] for q in queries if q.startswith(regional.IG_SITE))
   self.assertEqual(seen,set(profiles[0]['instagram']))
@@ -158,7 +164,7 @@ class RegionalTests(unittest.TestCase):
   hits={'https://organizer'+str(i)+'.example/'+('a'*1000):'New market' for i in range(30)}
   with patch.object(regional,'search_results',side_effect=[(hits,{}),(hits,{})]):
    _,_,stats=regional.discover_regional(Pages({}),NOW,discovery.SOURCES,{})
-   _,_,later=regional.discover_regional(Pages({}),NOW.replace(hour=13),discovery.SOURCES,{})
+   _,_,later=regional.discover_regional(Pages({}),MONDAY,discovery.SOURCES,{})
   self.assertEqual(stats['unapproved_source_count'],30)
   self.assertEqual(len(stats['unapproved_sources']),12)
   self.assertLess(len(json.dumps(stats).encode()),20000)
@@ -175,9 +181,9 @@ class RegionalTests(unittest.TestCase):
    self.assertFalse(leads)
  def test_rotation_covers_late_entries_and_changes_full_order(self):
   seen=set()
-  for i in range(20):seen.update(regional.rotate(range(65),NOW+timedelta(hours=12*i),8))
+  for day in search_dates(9):seen.update(regional.rotate(range(65),day,8))
   self.assertEqual(seen,set(range(65)))
-  self.assertNotEqual(regional.rotate(range(11),NOW,11),regional.rotate(range(11),NOW+timedelta(days=1),11))
+  self.assertNotEqual(regional.rotate(range(11),NOW,11),regional.rotate(range(11),MONDAY,11))
  def test_failed_official_fetch_is_cached_only_within_run(self):
   from verifier import Fetcher,source_error
   from urllib.error import HTTPError

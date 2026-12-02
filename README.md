@@ -38,8 +38,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Triangle-wide vendor opportunity discovery
 
-The GitHub Actions workflow `.github/workflows/opportunity-research.yml` runs twice daily
-when `BTB_RESEARCH_SCHEDULE=enabled`. A manual workflow run supports `dry_run`.
+The GitHub Actions workflow `.github/workflows/opportunity-research.yml` runs daily
+at 13:17 UTC. It searches for new opportunities on Mondays, Wednesdays, and Fridays
+and rechecks saved listings every day. Manual runs support `dry_run` and `search_new`.
 
 The worker first rechecks approved opportunities using their official source,
 then looks for **new** vendor applications across 20 curated Triangle organizer

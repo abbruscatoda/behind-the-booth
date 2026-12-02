@@ -73,6 +73,33 @@ class DiscoveryTests(unittest.TestCase):
   self.assertIn('btb_research_publish_discovery',[name for name,_ in calls])
   self.assertNotIn('btb_research_apply',[name for name,_ in calls])
 
+ def test_recheck_only_updates_saved_listings_without_discovery(self):
+  item={'id':'saved','updated_at':'previous','title':'Saved market','starts_on':'2099-01-01',
+        'ends_on':'2099-01-01','automation_hold':False,'application_url':APP}
+  calls=[]
+  class FakeDB:
+   def rpc(self,name,body=None):
+    calls.append((name,body))
+    if name=='btb_research_context':return {'enabled':True,'items':[item]}
+    if name=='btb_research_run':return 'test-run'
+    if name=='btb_research_apply':return {'action':'closed'}
+    raise AssertionError('Unexpected RPC '+name)
+  closed={'decision':'closed','reason':'Official application has closed.'}
+  with patch.object(worker,'Database',FakeDB),patch.object(worker,'existing_result',return_value=closed) as recheck,\
+       patch.object(worker,'discover') as organizer_search,patch.object(worker,'discover_triangle') as broad_search,\
+       patch('community_discovery.website_hints') as community_search,patch('fact_research.audit_published',return_value={}),\
+       contextlib.redirect_stdout(io.StringIO()):
+   worker.run(recheck_only=True)
+  recheck.assert_called_once()
+  self.assertEqual(recheck.call_args.args[0],item)
+  organizer_search.assert_not_called()
+  broad_search.assert_not_called()
+  community_search.assert_not_called()
+  self.assertEqual(calls[2][1]['p_id'],item['id'])
+  self.assertEqual(calls[3][1]['p_summary']['counts'],{'closed':1})
+  self.assertIn('recheck',calls[3][1]['p_summary'])
+  self.assertNotIn('discovery',calls[3][1]['p_summary'])
+
  def test_known_opportunity_does_not_consume_new_draft_slot(self):
   pages=Pages()
   with patch.object(discovery,'SOURCES',[('Geek and Grub','Durham',SEED)]):

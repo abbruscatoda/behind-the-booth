@@ -4,10 +4,12 @@ on:
     paths:
       - 'scripts/opportunity-research/**'
       - '.github/workflows/opportunity-tests.yml'
+      - '.github/workflows/opportunity-research.yml'
   push:
     paths:
       - 'scripts/opportunity-research/**'
       - '.github/workflows/opportunity-tests.yml'
+      - '.github/workflows/opportunity-research.yml'
 permissions:
   contents: read
 jobs:

@@ -1,4 +1,4 @@
-"""Daily verifier. --dry-run never writes to Supabase. No AI key or third-party packages."""
+"""Daily listing verifier and scheduled discovery of new vendor opportunities."""
 from __future__ import annotations
 import argparse, json, os, sys, re
 from collections import Counter
@@ -64,9 +64,10 @@ def existing_result(item,found,fetcher,now):
   raise Uncertain('Community vendor call needs a fresh primary-source read; previous evidence cannot establish current intake.')
  if item.get('verification_policy')=='independent-market-applications-v1':
   from independent_markets import discover_independent
-  candidates,_=discover_independent(fetcher,now)
-  match=next((r for r in candidates if r['candidate']['application_url']==item.get('application_url') and r['candidate']['starts_on']==item.get('starts_on')),None)
-  if match:return match
+  key=(item['application_url'],item['starts_on'])
+  if key in found and found[key].get('policy')=='independent-market-applications-v1':return found[key]
+  candidates,_=discover_independent(fetcher,now,opportunity_key=key)
+  if candidates:return candidates[0]
   raise Uncertain('The source-linked independent market application could not be reverified; keep the existing listing for rechecking.')
  if item.get('verification_policy')=='official-vendor-program-v1':
   from official_vendor_programs import PROGRAMS,verify_program
@@ -199,47 +200,55 @@ def existing_result(item,found,fetcher,now):
    if url and url not in seen:sources.append(url)
  raise Uncertain('No exact dated event could be linked to this application. Check the event/date, not just the series form.')
 
-def run(dry_run=False):
+def run(dry_run=False, *, recheck_only=False):
  db=Database();context=db.rpc('btb_research_context')
  if not context['enabled']:
   print('Automatic updates are paused in admin. No writes or source requests made.');return
  now=datetime.now(timezone.utc);fetcher=Fetcher(limit=480);run_id=None;counts=Counter();problems=[]
  if not dry_run:run_id=db.rpc('btb_research_run')
  try:
-  # Community sources have a separate request budget and a private primary-source inbox.
-  from community_discovery import WATCHLIST,research_inbox,website_hints
-  community_results=[];community_stats={}
-  if not dry_run:
-   synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
-   if not synced.get('paused') and synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
-   community_results,community_stats=research_inbox(db,now)
-   community_fetcher=Fetcher(limit=48)
-   hints,source_failures=website_hints(community_fetcher)
-   if hints:db.rpc('btb_research_community_hints',{'p_hints':hints})
-   community_stats.update(source_requests=community_fetcher.requests,source_failures=source_failures,hints=len(hints))
-  # Read-only Brewgaloo public-form check; never changes listed fees.
-  form_probe=None
-  if getattr(fetcher,'browser_enabled',False):
-   from form_probe import probe_public_form
-   form_probe=probe_public_form(fetcher)
-  # Verify vetted organizer programs BEFORE broad discovery consumes the
-  # bounded Playwright fallback budget; source identity remains enforced.
-  from market_catalog import discover_catalog
-  catalog_results,catalog_notes=discover_catalog(fetcher,now)
-  for receipt in catalog_results:
-   if dry_run:counts['proposed_market_profiles']+=1
-   else:
-    response=db.rpc('btb_research_publish_market_catalog',{'p_result':receipt})
-    counts['market_profiles_'+response.get('action','unknown')]+=1
-  from official_vendor_programs import discover_programs
-  official_programs,program_notes=discover_programs(fetcher,now)
-  from independent_markets import discover_independent
-  independent_results,independent_notes=discover_independent(fetcher,now)
-  official_programs.extend(independent_results)
-  program_notes.extend(independent_notes)
-  results,problems=discover(fetcher,now)
-  results.extend(community_results)
-  found={(r['candidate']['application_url'],r['candidate']['starts_on']):r for r in results}
+  found={};form_probe=None
+  if not recheck_only:
+   # Community sources have a separate request budget and a private primary-source inbox.
+   from community_discovery import WATCHLIST,research_inbox,website_hints
+   community_results=[];community_stats={}
+   if not dry_run:
+    synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
+    if not synced.get('paused') and synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
+    community_results,community_stats=research_inbox(db,now)
+    community_fetcher=Fetcher(limit=48)
+    hints,source_failures=website_hints(community_fetcher,now)
+    if hints:db.rpc('btb_research_community_hints',{'p_hints':hints})
+    community_stats.update(source_requests=community_fetcher.requests,source_failures=source_failures,hints=len(hints))
+   # Read-only Brewgaloo public-form check; never changes listed fees.
+   if getattr(fetcher,'browser_enabled',False):
+    from form_probe import probe_public_form
+    form_probe=probe_public_form(fetcher)
+   # Verify vetted organizer programs BEFORE broad discovery consumes the
+   # bounded Playwright fallback budget; source identity remains enforced.
+   from market_catalog import discover_catalog
+   catalog_results,catalog_notes=discover_catalog(fetcher,now)
+   for receipt in catalog_results:
+    if dry_run:counts['proposed_market_profiles']+=1
+    else:
+     response=db.rpc('btb_research_publish_market_catalog',{'p_result':receipt})
+     counts['market_profiles_'+response.get('action','unknown')]+=1
+   from official_vendor_programs import discover_programs
+   official_programs,program_notes=discover_programs(fetcher,now)
+   from independent_markets import discover_independent
+   independent_results,independent_notes=discover_independent(fetcher,now)
+   official_programs.extend(independent_results)
+   program_notes.extend(independent_notes)
+   results,problems=discover(fetcher,now)
+   results.extend(community_results)
+   found={(r['candidate']['application_url'],r['candidate']['starts_on']):r for r in results}
+  else:
+   community_keys={(item['application_url'],item['starts_on']) for item in context['items']
+     if item.get('verification_policy')=='reviewed-community-call-v1' and not item['automation_hold']}
+   if community_keys:
+    from community_discovery import research_inbox
+    results,_=research_inbox(db,now,dry_run,opportunity_keys=community_keys)
+    found={(r['candidate']['application_url'],r['candidate']['starts_on']):r for r in results}
   known={(canonical_application(i['application_url']) or i['application_url'],i['starts_on']) for i in context['items']}
   def apply(item,result):
    # Seasonal waitlists use a separate, tightly scoped official-source
@@ -310,186 +319,188 @@ def run(dry_run=False):
     if not transient_source_failure(error):raise
     result={'decision':'closed' if item.get('deadline') and datetime.fromisoformat(item['deadline'].replace('Z','+00:00'))<now else 'review','reason':'Official source could not be read reliably. The next successful run can resolve this automatically.'}
    apply(item,result)
-  for key,result in found.items():
-   if key not in known:apply(None,result)
-  # Broad discovery follows previously published rechecks. Newly discovered
-  # opportunities are published only through the dedicated, guarded RPC after
-  # both Eventeny identities, dates, application status and receipts match.
-  # Inconclusive organizer links remain private admin research leads.
-  # The backlog RPC is read-only and worker-secret guarded. Keep --dry-run
-  # limited to the existing context call for compatibility with strict tests.
-  backlog=[] if dry_run else db.rpc('btb_research_discovery_backlog')
-  incoming,leads,discovery_stats=discover_triangle(fetcher,now,known=known|set(found),backlog=backlog)
-  discovery_stats['community']=community_stats
-  # Register newly curated sources and save their leads before publication
-  # or diagnosis. The database still independently verifies every candidate.
-  if dry_run:
-   counts['proposed_discovery_leads']=len(leads)
-   for lead in leads[:10]:
-    print(json.dumps({'action':'proposed_discovery_lead','title':lead['title'],
-      'source':lead['source_url'],'target':lead['target_url']}))
-  elif leads or any(c.get('policy') in ('triangle-form-auto-v1','triangle-form-calendar-v2') for c in incoming):
-   # Registry and lead batches are now synchronized atomically: the SQL
-   # publisher can recognize newly curated Triangle sources immediately.
-   try:
-    saved=register_discovery_sources(db,leads)
-   except RuntimeError as error:
-    # Ingestion errors are visible and fail the run, but unrelated
-    # already-published lead reconciliation can still proceed.
-    problems.append(str(error)[:200])
-    counts['discovery_lead_ingestion_failed']=1
-   else:
-    discovery_stats['source_registry_count']=saved.get('approved_sources')
-    counts['discovery_leads_seen']=saved.get('saved',0)
-    counts['discovery_leads_skipped']=saved.get('skipped',0)
-    counts['lead_cardinality_conflicts']=saved.get('cardinality_conflicts',0)
-    # Separate HTTP RPC = separate committed transaction. Never reconcile
-    # freshly inserted lead rows within the same bulk upsert command.
-    try:
-     finalized=db.rpc('btb_research_finalize_discovery_leads')
-    except RuntimeError as error:
-     problems.append(str(error)[:200])
-     counts['post_ingest_reconciliation_failed']=1
-    else:
-     counts['post_ingest_leads_resolved']=finalized.get('resolved',0)
-  for candidate in incoming:
-   data=candidate['candidate']
-   key=(canonical_application(data['application_url']) or data['application_url'],data['starts_on'])
-   if key in known or key in found:continue
-   apply(None,candidate)
-  # Public, current vendor programs that do not expose one event date or
-  # use a non-Eventeny application (municipal pages, state PDFs, guest forms).
-  # Each program is independently source-bound and published through the
-  # evidence-gated backend; unverified pages do not become new leads.
-  discovery_stats['market_catalog_unconfirmed']=catalog_notes
-  discovery_stats['official_programs_checked']=len(official_programs)
-  discovery_stats['official_program_form_access']={r.get('program',r['candidate']['market_slug']):r.get('form_state')
-    for r in official_programs if r.get('form_state')!='not_applicable'}
-  discovery_stats['official_programs_unconfirmed']=program_notes
-  for candidate in official_programs:
-   data=candidate['candidate']
-   key=(data['application_url'],data['starts_on'])
-   if key not in known and key not in found:
-    apply(None,candidate)
-  from recurring_market import discover_recurring
-  recurring_diagnostics=[]
-  for candidate in discover_recurring(fetcher,now,diagnostics=recurring_diagnostics):
-   data=candidate['candidate']
-   key=(data['application_url'],data['starts_on'])
-   if key not in known:
-    apply(None,candidate)
-  from multidate_research import discover_multidate
-  multidate_notes=[]
-  for candidate in discover_multidate(fetcher,now,diagnostics=multidate_notes):
-   data=candidate['candidate']
-   key=(data['application_url'],data['starts_on'])
-   if key not in known and key not in found:
-    apply(None,candidate)
-  discovery_stats['multidate_research_notes']=multidate_notes[:8]
-  from seasonal_research import discover_seasonal
-  seasonal_notes=[]
-  for candidate in discover_seasonal(fetcher,now,diagnostics=seasonal_notes):
-   data=candidate['candidate']
-   key=(data['application_url'],data['starts_on'])
-   if key not in known and key not in found:
-    apply(None,candidate)
-  discovery_stats['seasonal_research_notes']=seasonal_notes[:12]
-  # Cross-reference Explore Markets profiles with published opportunities.
-  # Only an explicitly approved official-source adapter can auto-publish.
-  # An ordinary market website or past schedule is not evidence of open intake.
-  gap_context={'markets':[],'count':0} if dry_run else db.rpc('btb_research_market_gaps')
-  from ongoing_market import verify_raleigh
-  ongoing_notes=[]
-  for market in gap_context.get('markets',[]):
-   if market.get('slug')!='the-raleigh-market':continue
-   try:
-    result=verify_raleigh(fetcher,now)
-    apply(None,result)
-   except Uncertain as exc:
-    ongoing_notes.append('the-raleigh-market: '+str(exc)[:170])
-   except Exception:
-    ongoing_notes.append('the-raleigh-market: official pages or application currently inaccessible')
-  from market_gap_audit import audit_missing_markets
-  rolling_candidates=gap_context.get('rolling_candidates',gap_context.get('markets',[]))
-  gap_survey=audit_missing_markets(rolling_candidates,fetcher,now,limit=8)
-  from generic_ongoing import verify_generic_market
-  verified_rolling=0
-  generic_rolling_notes=[]
-  generic_rolling_attempted=0
-  selected=set(gap_survey.get('selected_slugs',[]))
-  for market in rolling_candidates:
-   if market.get('slug') not in selected or market.get('slug')=='the-raleigh-market':continue
-   if fetcher.requests>=fetcher.limit-65:break
-   generic_rolling_attempted+=1
-   try:
-    candidate=verify_generic_market(market,fetcher,now)
-    apply(None,candidate)
-    verified_rolling+=1
-   except Uncertain as exc:
-    generic_rolling_notes.append({'slug':market.get('slug'),'reason':str(exc)[:170]})
-   except Exception:
-    # Incomplete or temporarily unreadable evidence must not invent an
-    # application or prevent independently verified dated opportunities.
-    generic_rolling_notes.append({'slug':market.get('slug'),'reason':'Official source, public form, or parser unavailable'})
-  discovery_stats['generic_rolling_attempted']=generic_rolling_attempted
-  discovery_stats['generic_rolling_research_notes']=generic_rolling_notes
-  discovery_stats['generic_rolling_candidates_verified']=verified_rolling
-  discovery_stats['market_gap_official_survey']=gap_survey
-  discovery_stats['explore_markets_without_ongoing_opportunities']=gap_context.get('rolling_candidate_count',len(rolling_candidates))
-  discovery_stats['explore_markets_without_active_opportunities']=gap_context.get('count',0)
-  discovery_stats['ongoing_market_research_notes']=ongoing_notes
-  discovery_stats['market_gap_candidates']=[{'slug':m.get('slug'),'city':m.get('city')}
-    for m in gap_context.get('markets',[])[:50]]
-  # Research each saved/new lead and persist the *reason* it could not be
-  # published. This is diagnostic evidence, never an automatic approval.
-  from deep_research import diagnose_leads
-  research_rows,research_counts=diagnose_leads(backlog+leads,fetcher,now,limit=80,reserve=24)
-  discovery_stats['lead_research_states']=research_counts
-  discovery_stats['diagnosed_leads']=len(research_rows)
-  if dry_run:
-   counts['proposed_lead_diagnostics']=len(research_rows)
-  elif research_rows:
-   diagnostic_result=db.rpc('btb_research_diagnose_leads',{'p_diagnostics':research_rows})
-   counts['leads_diagnosed']=diagnostic_result.get('updated',0)
-  regional=discovery_stats.get('regional_search',{})
-  if regional.get('queries_attempted') and not regional.get('queries_succeeded') and not regional.get('fallback_queries_with_results'):
-   regional['warning']='Regional web search was unavailable. Official-source checks continued; discovery coverage is incomplete.'
-  elif regional.get('queries_attempted') and not regional.get('result_urls'):
-   regional['warning']='Web search returned no relevant vendor leads. Official-source checks continued; this does not establish complete Triangle coverage.'
-  if regional.get('unapproved_source_count'):
-   counts['new_source_hints']=regional['unapproved_source_count']
-   print(json.dumps({'action':'new_sources_need_review','sources':regional.get('unapproved_sources',[])}))
-  # Verify current official-page relationships before retiring saved or new
-  # leads. Published listings on manual edit hold are still valid evidence.
-  if backlog or leads:
-   from lead_coverage import coverage_receipts
-   from discovery import SOURCES as COVERAGE_SOURCES
-   coverage_context=db.rpc('btb_research_coverage_context')
-   coverage,coverage_stats=coverage_receipts(backlog+leads,coverage_context,
-       fetcher,{root for _,_,root in COVERAGE_SOURCES})
-   discovery_stats['published_lead_coverage']=coverage_stats
+  discovery_stats={}
+  if not recheck_only:
+   for key,result in found.items():
+    if key not in known:apply(None,result)
+   # Broad discovery follows previously published rechecks. Newly discovered
+   # opportunities are published only through the dedicated, guarded RPC after
+   # both Eventeny identities, dates, application status and receipts match.
+   # Inconclusive organizer links remain private admin research leads.
+   # The backlog RPC is read-only and worker-secret guarded. Keep --dry-run
+   # limited to the existing context call for compatibility with strict tests.
+   backlog=[] if dry_run else db.rpc('btb_research_discovery_backlog')
+   incoming,leads,discovery_stats=discover_triangle(fetcher,now,known=known|set(found),backlog=backlog)
+   discovery_stats['community']=community_stats
+   # Register newly curated sources and save their leads before publication
+   # or diagnosis. The database still independently verifies every candidate.
    if dry_run:
-    counts['proposed_covered_leads']=len(coverage)
-   elif coverage:
-    coverage_result=db.rpc('btb_research_reconcile_covered_leads',
-                           {'p_receipts':coverage})
-    counts['covered_leads_resolved']=coverage_result.get('resolved',0)
-  # Reconcile source-linked Google shortcuts to their real forms. This is
-  # independent of vendor application openness: a redirect only proves two
-  # URLs identify the same already-published application, never publication.
-  # Check both old backlog and newly discovered leads every scheduled run.
-  from lead_reconciliation import reconcile_shortcuts
-  from discovery import SOURCES
-  shortcut_receipts=reconcile_shortcuts(backlog+leads,fetcher,{root for _,_,root in SOURCES})
-  discovery_stats['verified_shortcut_receipts']=len(shortcut_receipts)
-  if dry_run:
-   counts['proposed_shortcut_reconciliations']=len(shortcut_receipts)
-  elif shortcut_receipts:
-   reconciled=db.rpc('btb_research_reconcile_form_shortcuts',{'p_receipts':shortcut_receipts})
-   counts['shortcuts_resolved']=reconciled.get('resolved',0)
+    counts['proposed_discovery_leads']=len(leads)
+    for lead in leads[:10]:
+     print(json.dumps({'action':'proposed_discovery_lead','title':lead['title'],
+       'source':lead['source_url'],'target':lead['target_url']}))
+   elif leads or any(c.get('policy') in ('triangle-form-auto-v1','triangle-form-calendar-v2') for c in incoming):
+    # Registry and lead batches are now synchronized atomically: the SQL
+    # publisher can recognize newly curated Triangle sources immediately.
+    try:
+     saved=register_discovery_sources(db,leads)
+    except RuntimeError as error:
+     # Ingestion errors are visible and fail the run, but unrelated
+     # already-published lead reconciliation can still proceed.
+     problems.append(str(error)[:200])
+     counts['discovery_lead_ingestion_failed']=1
+    else:
+     discovery_stats['source_registry_count']=saved.get('approved_sources')
+     counts['discovery_leads_seen']=saved.get('saved',0)
+     counts['discovery_leads_skipped']=saved.get('skipped',0)
+     counts['lead_cardinality_conflicts']=saved.get('cardinality_conflicts',0)
+     # Separate HTTP RPC = separate committed transaction. Never reconcile
+     # freshly inserted lead rows within the same bulk upsert command.
+     try:
+      finalized=db.rpc('btb_research_finalize_discovery_leads')
+     except RuntimeError as error:
+      problems.append(str(error)[:200])
+      counts['post_ingest_reconciliation_failed']=1
+     else:
+      counts['post_ingest_leads_resolved']=finalized.get('resolved',0)
+   for candidate in incoming:
+    data=candidate['candidate']
+    key=(canonical_application(data['application_url']) or data['application_url'],data['starts_on'])
+    if key in known or key in found:continue
+    apply(None,candidate)
+   # Public, current vendor programs that do not expose one event date or
+   # use a non-Eventeny application (municipal pages, state PDFs, guest forms).
+   # Each program is independently source-bound and published through the
+   # evidence-gated backend; unverified pages do not become new leads.
+   discovery_stats['market_catalog_unconfirmed']=catalog_notes
+   discovery_stats['official_programs_checked']=len(official_programs)
+   discovery_stats['official_program_form_access']={r.get('program',r['candidate']['market_slug']):r.get('form_state')
+     for r in official_programs if r.get('form_state')!='not_applicable'}
+   discovery_stats['official_programs_unconfirmed']=program_notes
+   for candidate in official_programs:
+    data=candidate['candidate']
+    key=(data['application_url'],data['starts_on'])
+    if key not in known and key not in found:
+     apply(None,candidate)
+   from recurring_market import discover_recurring
+   recurring_diagnostics=[]
+   for candidate in discover_recurring(fetcher,now,diagnostics=recurring_diagnostics):
+    data=candidate['candidate']
+    key=(data['application_url'],data['starts_on'])
+    if key not in known:
+     apply(None,candidate)
+   from multidate_research import discover_multidate
+   multidate_notes=[]
+   for candidate in discover_multidate(fetcher,now,diagnostics=multidate_notes):
+    data=candidate['candidate']
+    key=(data['application_url'],data['starts_on'])
+    if key not in known and key not in found:
+     apply(None,candidate)
+   discovery_stats['multidate_research_notes']=multidate_notes[:8]
+   from seasonal_research import discover_seasonal
+   seasonal_notes=[]
+   for candidate in discover_seasonal(fetcher,now,diagnostics=seasonal_notes):
+    data=candidate['candidate']
+    key=(data['application_url'],data['starts_on'])
+    if key not in known and key not in found:
+     apply(None,candidate)
+   discovery_stats['seasonal_research_notes']=seasonal_notes[:12]
+   # Cross-reference Explore Markets profiles with published opportunities.
+   # Only an explicitly approved official-source adapter can auto-publish.
+   # An ordinary market website or past schedule is not evidence of open intake.
+   gap_context={'markets':[],'count':0} if dry_run else db.rpc('btb_research_market_gaps')
+   from ongoing_market import verify_raleigh
+   ongoing_notes=[]
+   for market in gap_context.get('markets',[]):
+    if market.get('slug')!='the-raleigh-market':continue
+    try:
+     result=verify_raleigh(fetcher,now)
+     apply(None,result)
+    except Uncertain as exc:
+     ongoing_notes.append('the-raleigh-market: '+str(exc)[:170])
+    except Exception:
+     ongoing_notes.append('the-raleigh-market: official pages or application currently inaccessible')
+   from market_gap_audit import audit_missing_markets
+   rolling_candidates=gap_context.get('rolling_candidates',gap_context.get('markets',[]))
+   gap_survey=audit_missing_markets(rolling_candidates,fetcher,now,limit=8)
+   from generic_ongoing import verify_generic_market
+   verified_rolling=0
+   generic_rolling_notes=[]
+   generic_rolling_attempted=0
+   selected=set(gap_survey.get('selected_slugs',[]))
+   for market in rolling_candidates:
+    if market.get('slug') not in selected or market.get('slug')=='the-raleigh-market':continue
+    if fetcher.requests>=fetcher.limit-65:break
+    generic_rolling_attempted+=1
+    try:
+     candidate=verify_generic_market(market,fetcher,now)
+     apply(None,candidate)
+     verified_rolling+=1
+    except Uncertain as exc:
+     generic_rolling_notes.append({'slug':market.get('slug'),'reason':str(exc)[:170]})
+    except Exception:
+     # Incomplete or temporarily unreadable evidence must not invent an
+     # application or prevent independently verified dated opportunities.
+     generic_rolling_notes.append({'slug':market.get('slug'),'reason':'Official source, public form, or parser unavailable'})
+   discovery_stats['generic_rolling_attempted']=generic_rolling_attempted
+   discovery_stats['generic_rolling_research_notes']=generic_rolling_notes
+   discovery_stats['generic_rolling_candidates_verified']=verified_rolling
+   discovery_stats['market_gap_official_survey']=gap_survey
+   discovery_stats['explore_markets_without_ongoing_opportunities']=gap_context.get('rolling_candidate_count',len(rolling_candidates))
+   discovery_stats['explore_markets_without_active_opportunities']=gap_context.get('count',0)
+   discovery_stats['ongoing_market_research_notes']=ongoing_notes
+   discovery_stats['market_gap_candidates']=[{'slug':m.get('slug'),'city':m.get('city')}
+     for m in gap_context.get('markets',[])[:50]]
+   # Research each saved/new lead and persist the *reason* it could not be
+   # published. This is diagnostic evidence, never an automatic approval.
+   from deep_research import diagnose_leads
+   research_rows,research_counts=diagnose_leads(backlog+leads,fetcher,now,limit=80,reserve=24)
+   discovery_stats['lead_research_states']=research_counts
+   discovery_stats['diagnosed_leads']=len(research_rows)
+   if dry_run:
+    counts['proposed_lead_diagnostics']=len(research_rows)
+   elif research_rows:
+    diagnostic_result=db.rpc('btb_research_diagnose_leads',{'p_diagnostics':research_rows})
+    counts['leads_diagnosed']=diagnostic_result.get('updated',0)
+   regional=discovery_stats.get('regional_search',{})
+   if regional.get('queries_attempted') and not regional.get('queries_succeeded') and not regional.get('fallback_queries_with_results'):
+    regional['warning']='Regional web search was unavailable. Official-source checks continued; discovery coverage is incomplete.'
+   elif regional.get('queries_attempted') and not regional.get('result_urls'):
+    regional['warning']='Web search returned no relevant vendor leads. Official-source checks continued; this does not establish complete Triangle coverage.'
+   if regional.get('unapproved_source_count'):
+    counts['new_source_hints']=regional['unapproved_source_count']
+    print(json.dumps({'action':'new_sources_need_review','sources':regional.get('unapproved_sources',[])}))
+   # Verify current official-page relationships before retiring saved or new
+   # leads. Published listings on manual edit hold are still valid evidence.
+   if backlog or leads:
+    from lead_coverage import coverage_receipts
+    from discovery import SOURCES as COVERAGE_SOURCES
+    coverage_context=db.rpc('btb_research_coverage_context')
+    coverage,coverage_stats=coverage_receipts(backlog+leads,coverage_context,
+        fetcher,{root for _,_,root in COVERAGE_SOURCES})
+    discovery_stats['published_lead_coverage']=coverage_stats
+    if dry_run:
+     counts['proposed_covered_leads']=len(coverage)
+    elif coverage:
+     coverage_result=db.rpc('btb_research_reconcile_covered_leads',
+                            {'p_receipts':coverage})
+     counts['covered_leads_resolved']=coverage_result.get('resolved',0)
+   # Reconcile source-linked Google shortcuts to their real forms. This is
+   # independent of vendor application openness: a redirect only proves two
+   # URLs identify the same already-published application, never publication.
+   # Check both saved and newly discovered leads when discovery runs.
+   from lead_reconciliation import reconcile_shortcuts
+   from discovery import SOURCES
+   shortcut_receipts=reconcile_shortcuts(backlog+leads,fetcher,{root for _,_,root in SOURCES})
+   discovery_stats['verified_shortcut_receipts']=len(shortcut_receipts)
+   if dry_run:
+    counts['proposed_shortcut_reconciliations']=len(shortcut_receipts)
+   elif shortcut_receipts:
+    reconciled=db.rpc('btb_research_reconcile_form_shortcuts',{'p_receipts':shortcut_receipts})
+    counts['shortcuts_resolved']=reconciled.get('resolved',0)
+   discovery_stats['recurring_verification_notes']=recurring_diagnostics[:8]
   if fetcher.requests>=fetcher.limit:
    problems.append('Source request budget reached. Some checks may be deferred or need review.')
-  discovery_stats['recurring_verification_notes']=recurring_diagnostics[:8]
   if getattr(fetcher,'browser_enabled',False):
    discovery_stats['browser_forms']={'attempts':fetcher.browser_attempts,
     'successful_public_renders':fetcher.browser_successes,
@@ -500,7 +511,8 @@ def run(dry_run=False):
   # optional facts audit. No listing is opened/closed/published by this pass.
   from fact_research import audit_published
   discovery_stats['published_field_audit']=audit_published(db,Fetcher(limit=120),dry_run,now,context if dry_run else None)
-  summary={'dry_run':dry_run,'counts':dict(counts),'issues':problems[:12],'source_requests':fetcher.requests,'discovery':discovery_stats}
+  summary={'dry_run':dry_run,'counts':dict(counts),'issues':problems[:12],'source_requests':fetcher.requests}
+  summary['recheck' if recheck_only else 'discovery']=discovery_stats
   summary['failed']=bool(problems)
   if not dry_run:db.rpc('btb_research_run',{'p_id':run_id,'p_summary':summary})
   print(json.dumps(summary))
@@ -511,6 +523,9 @@ def run(dry_run=False):
    except Exception:pass
   raise
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--dry-run',action='store_true');args=parser.parse_args()
- try:run(args.dry_run)
+ parser=argparse.ArgumentParser()
+ parser.add_argument('--dry-run',action='store_true',help='Preview decisions without writing to Supabase')
+ parser.add_argument('--recheck-only',action='store_true',help='Recheck saved opportunities without searching for new ones')
+ args=parser.parse_args()
+ try:run(args.dry_run,recheck_only=args.recheck_only)
  except Exception as error:print(str(error),file=sys.stderr);sys.exit(1)

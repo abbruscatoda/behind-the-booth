@@ -16,8 +16,6 @@ on:
       - 'scripts/test_independent_market_publication.mjs'
       - 'supabase/migrations/*independent_market_discovery.sql'
       - '.github/workflows/discovery-sources.yml'
-  schedule:
-    - cron: '43 */3 * * *'
   workflow_dispatch:
     inputs:
       community_only:
@@ -51,12 +49,15 @@ jobs:
         run: node --test scripts/test_independent_market_publication.mjs scripts/test_community_discovery.mjs
       - name: Synchronize reviewed sources
         env:
-          COMMUNITY_ONLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.community_only) }}
+          REGISTRY_ONLY: ${{ github.event_name == 'push' }}
+          COMMUNITY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.community_only }}
           BTB_SUPABASE_URL: ${{ secrets.BTB_SUPABASE_URL }}
           BTB_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.BTB_SUPABASE_PUBLISHABLE_KEY }}
           BTB_RESEARCH_SECRET: ${{ secrets.BTB_RESEARCH_SECRET }}
         run: |
-          if [ "$COMMUNITY_ONLY" = "true" ]; then
+          if [ "$REGISTRY_ONLY" = "true" ]; then
+            python3 scripts/opportunity-research/sync_sources.py --registry-only
+          elif [ "$COMMUNITY_ONLY" = "true" ]; then
             python3 scripts/opportunity-research/sync_sources.py --community-only
           else
             python3 scripts/opportunity-research/sync_sources.py

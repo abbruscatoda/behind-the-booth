@@ -158,11 +158,14 @@ def verify_research_lead(lead,now=None):
  return {'policy':POLICY,'decision':'publish','source_key':source['key'],'candidate':candidate,'checked_at':now.isoformat(),
   'receipts':receipts,'evidence':event['text'][:1200]+' '+intake['text'][:1800]}
 
-def research_inbox(db,now=None,dry_run=False):
+def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None):
  now=now or datetime.now(timezone.utc)
  context=db.rpc('btb_research_community_context')
  results=[];notes=[]
  for lead in context.get('leads',[])[:40]:
+  if opportunity_keys is not None:
+   proposal=lead.get('proposal')
+   if not isinstance(proposal,dict) or (proposal.get('application_url'),proposal.get('starts_on')) not in opportunity_keys:continue
   # Only a new primary read may renew a published listing. Routine hints can
   # advance last_seen without refreshing the evidence itself.
   if lead.get('state') in {'published','closed'} and lead.get('last_checked_at'):

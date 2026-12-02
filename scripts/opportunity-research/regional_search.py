@@ -27,6 +27,11 @@ IG_SITE='site:instagram.com'
 MARKET_TOPIC=re.compile(r'\b(?:vendors?|applications?|artists?|makers?|markets?|festivals?|pop.up|book fair|craft fair)\b',re.I)
 SCHEDULE_TOPIC=re.compile(r'\b(?:upcoming (?:events|markets)|where to find us|market schedule|market calendar|where (?:we|I) will be|(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:events|markets))\b',re.I)
 
+def discovery_slot(now):
+ """Number Monday, Wednesday and Friday consecutively across weeks."""
+ week,weekday=divmod(now.date().toordinal()-1,7)
+ return week*3+min(weekday//2,2)
+
 def instagram_post_url(url):
  """Canonical public post identity. Never turn a profile into a post."""
  try:
@@ -48,18 +53,13 @@ def broad_social_queries(now):
   '("pop-up market" OR "makers market" OR "craft fair")',
   '("upcoming markets" OR "where to find us" OR "holiday market")',
  ]
- slot=now.date().toordinal()*2+int(now.hour>=16)
- cycle=slot//6
+ cycle=discovery_slot(now)//6
  return [f'"{city.title()}" North Carolina {IG_SITE} {terms[(cycle+i)%len(terms)]}' for i,city in enumerate(cities)]
 
 def social_queries(now):
  from community_discovery import WATCHLIST
  profiles=list(dict.fromkeys(handle for entry in WATCHLIST for handle in entry['instagram']))
- # Keep a bounded query budget as the reviewed network grows.
- if len(profiles)<=2*MAX_PROFILE_QUERIES:
-  midpoint=(len(profiles)+1)//2
-  selected=profiles[:midpoint] if now.hour<16 else profiles[midpoint:]
- else:selected=rotate(profiles,now,MAX_PROFILE_QUERIES)
+ selected=rotate(profiles,now,MAX_PROFILE_QUERIES)
  vendor_handles={handle for entry in WATCHLIST if entry['key']=='vendor-reposts' for handle in entry['instagram']}
  month=now.strftime('%B')
  next_month=(now.replace(day=28)+timedelta(days=4)).strftime('%B')
@@ -82,13 +82,13 @@ def fallback_queries(empty_queries,now):
 def rotate(items,now,limit):
  items=list(items)
  if not items:return []
- slot=now.date().toordinal()*2+int(now.hour>=16)
+ slot=discovery_slot(now)
  start=(slot*(limit if limit<len(items) else 1))%len(items)
  return (items[start:]+items[:start])[:limit]
 
 def queries(now):
  from verifier import CITIES
- slot=now.date().toordinal()*2+int(now.hour>=16)
+ slot=discovery_slot(now)
  # Search each community separately. Combining six town names in a query
  # produced generic tourism pages rather than actual vendor applications.
  return [f'"{city.title()}" North Carolina {INTENTS[(slot+i)%len(INTENTS)]} ({now.year} OR {now.year+1})'

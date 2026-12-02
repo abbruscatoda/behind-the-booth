@@ -5,16 +5,20 @@ from run import Database,register_discovery_sources
 from independent_markets import monitoring_leads,discover_independent
 from community_discovery import WATCHLIST,research_inbox
 
-def publish_community(db):
+def sync_community_sources(db):
  synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
- if synced.get('paused'):return
+ if synced.get('paused'):return False
  if synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
+ return True
+
+def publish_community(db):
+ if not sync_community_sources(db):return
  candidates,_=research_inbox(db)
  for candidate in candidates:
   outcome=db.rpc('btb_research_publish_community_call',{'p_result':candidate})
   print(json.dumps({'community_event':candidate['candidate']['title'],'action':outcome.get('action'),'reason':outcome.get('reason')}))
 
-def main(community_only=False):
+def main(community_only=False, *, registry_only=False):
  db=Database()
  if community_only:
   publish_community(db)
@@ -22,9 +26,12 @@ def main(community_only=False):
  result=register_discovery_sources(db,monitoring_leads())
  if result.get('paused'):
   print('Automatic research is paused; source synchronization skipped.')
- else:
-  print('Reviewed discovery sources synchronized:',result['approved_sources'])
-  publish_community(db)
+  return
+ print('Reviewed discovery sources synchronized:',result['approved_sources'])
+ if registry_only:
+  sync_community_sources(db)
+  return
+ publish_community(db)
   from verifier import Fetcher
   from market_catalog import discover_catalog
   from official_vendor_programs import verify_program
@@ -48,5 +55,8 @@ def main(community_only=False):
 
 if __name__=='__main__':
  parser=argparse.ArgumentParser()
- parser.add_argument('--community-only',action='store_true')
- main(parser.parse_args().community_only)
+ mode=parser.add_mutually_exclusive_group()
+ mode.add_argument('--community-only',action='store_true')
+ mode.add_argument('--registry-only',action='store_true')
+ args=parser.parse_args()
+ main(args.community_only,registry_only=args.registry_only)

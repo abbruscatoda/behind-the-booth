@@ -1,4 +1,5 @@
 import unittest,json
+from unittest.mock import patch
 from datetime import datetime,timezone
 from verifier import Document,Uncertain,valid_url
 from independent_markets import read_monday,discover_independent,monitoring_leads,GRL,GRL_HUB,REVIEWED_APPS
@@ -31,6 +32,16 @@ class IndependentMarketTests(unittest.TestCase):
   terms=results[0]['category_evidence']['categories']['Food & Beverages']['source_terms']
   self.assertIn('Baked Goods',terms);self.assertIn('Lemonade',terms)
   self.assertTrue(any('not allowed' in term for term in terms))
+ def test_recheck_reads_only_the_saved_application_and_date(self):
+  pages=Pages()
+  other='https://forms.monday.com/forms/'+'b'*32+'?r=use1'
+  pages.docs[GRL_HUB]=Document(f'<a href="{APP}">VENDOR APP | DECEMBER 5TH | WAVERLY PLACE CARY</a>'
+    f'<a href="{other}">VENDOR APP | DECEMBER 5TH | WAVERLY PLACE CARY</a>')
+  with patch.object(pages,'get',wraps=pages.get) as read:
+   results,notes=discover_independent(pages,NOW,opportunity_key=(APP,'2026-12-05'))
+  self.assertEqual([r['candidate']['application_url'] for r in results],[APP])
+  self.assertFalse(notes)
+  self.assertEqual([call.args[0] for call in read.call_args_list],[GRL,GRL_HUB,APP])
  def test_historical_calendar_does_not_roll_forward_or_publish_from_new_year_guess(self):
   self.assertFalse(discover_independent(Pages(year=2025),NOW)[0])
   self.assertFalse(discover_independent(Pages(),datetime(2027,1,1,tzinfo=timezone.utc))[0])

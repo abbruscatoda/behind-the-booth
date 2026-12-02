@@ -92,7 +92,7 @@ def read_monday(doc,url):
   raise Uncertain('The page is not a complete public vendor application.')
  return dict(closed=False,title=title,text=text,options=options,document=rendered)
 
-def grl_results(fetcher,now=None):
+def grl_results(fetcher,now=None, *, opportunity_key=None):
  now=now or datetime.now(timezone.utc);today=now.astimezone(ZoneInfo('America/New_York')).date()
  source,source_hash=fetcher.get(GRL)
  text=visible_text(source.root)
@@ -124,6 +124,7 @@ def grl_results(fetcher,now=None):
    # New shortcut IDs are retained for review, never guessed or auto-trusted.
    app={'https://wkf.ms/4zS6ipN':'https://forms.monday.com/forms/c15a0d4bf1c2aa9a179696aa59ed2a59?r=use1'}.get(app,'')
   if not monday_url(app):continue
+  if opportunity_key is not None and (app,day.isoformat())!=opportunity_key:continue
   reviewed_day=next((date.fromisoformat(d) for d,_,url in REVIEWED_APPS if url==app),None)
   if reviewed_day is not None and day!=reviewed_day:
    notes.append({'market':venue['name'],'reason':'A previously reviewed application cannot be reused for a different event date or year.'});continue
@@ -157,9 +158,9 @@ def grl_results(fetcher,now=None):
   except (ValueError,OSError) as exc:notes.append({'market':venue['name'],'reason':str(exc)[:160]})
  return results,notes
 
-def discover_independent(fetcher,now=None):
+def discover_independent(fetcher,now=None, *, opportunity_key=None):
  if not callable(getattr(fetcher,'get',None)):return [],[]
- try:return grl_results(fetcher,now)
+ try:return grl_results(fetcher,now,opportunity_key=opportunity_key)
  except (ValueError,OSError,AttributeError,TypeError) as exc:return [],[{'market':'GRL Market','reason':str(exc)[:160]}]
 
 def catalog_additions():
