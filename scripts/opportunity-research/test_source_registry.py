@@ -6,6 +6,7 @@ from unittest.mock import patch
 import discovery
 import verifier
 import run as worker
+import sync_sources
 import recurring_market
 import seasonal_research
 import multidate_research
@@ -33,6 +34,21 @@ class SourceRegistryTests(unittest.TestCase):
    def rpc(self,*args):return {'saved':0,'skipped':0}
   with self.assertRaisesRegex(RuntimeError,'did not confirm'):
    worker.register_discovery_sources(DB(),[])
+
+ def test_push_sync_only_updates_registries(self):
+  calls=[]
+  class DB:
+   def rpc(self,name,body):
+    calls.append(name)
+    if name=='btb_research_record_discovery_leads_v2':return {'approved_sources':len(body['p_sources'])}
+    if name=='btb_research_community_sync':return {'sources':len(body['p_sources'])}
+    raise AssertionError('Unexpected RPC '+name)
+  with patch.object(sync_sources,'Database',DB),\
+       patch.object(verifier,'Fetcher',side_effect=AssertionError('Push sync must not fetch vendor sources')),\
+       contextlib.redirect_stdout(io.StringIO()):
+   sync_sources.main(registry_only=True)
+  self.assertEqual(calls,['btb_research_record_discovery_leads_v2','btb_research_community_sync'])
+
  def test_worker_saves_leads_with_exact_current_source_list(self):
   calls=[]
   class FakeDB:
