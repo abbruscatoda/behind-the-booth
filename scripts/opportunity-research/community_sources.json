@@ -227,7 +227,8 @@
       "brutalsquid",
       "quirkygrrrlmagic",
       "rising_thistle",
-      "myrtlebeefarms"
+      "myrtlebeefarms",
+      "peel_gallery"
     ],
     "venue_terms": [],
     "publish": false
@@ -591,5 +592,84 @@
     ],
     "publish": true,
     "market_url": "https://www.rebusworks.us/sundayfundaymarket"
+  },
+  {
+    "key": "shakori-hills-pittsboro",
+    "city": "Pittsboro",
+    "slug": "shakori-hills-grassroots-festival",
+    "market_name": "Shakori Hills GrassRoots Festival of Music & Dance",
+    "organizer": "Shakori Hills GrassRoots Festival of Music & Dance",
+    "sources": [
+      "https://www.eventeny.com/events/spring-2027-shakori-hills-grassroots-festival-of-music-dance-35931/",
+      "https://www.eventeny.com/events/vendor/?id=59104",
+      "https://www.eventeny.com/events/vendor/?id=59105",
+      "https://www.eventeny.com/events/vendor/?id=59107",
+      "https://www.eventeny.com/events/vendor/?id=59102",
+      "https://www.eventeny.com/events/vendor/?id=59103",
+      "https://www.shakorihillsgrassroots.org/new-page-1",
+      "https://www.shakorihillsgrassroots.org/contact-us"
+    ],
+    "venue_terms": [
+      "Pittsboro"
+    ],
+    "publish": true,
+    "instagram": [],
+    "market_url": "https://www.eventeny.com/events/spring-2027-shakori-hills-grassroots-festival-of-music-dance-35931/"
+  },
+  {
+    "key": "foodees-triangle-town-center",
+    "city": "Raleigh",
+    "slug": "raleigh-foodees-fest-triangle-town-center",
+    "market_name": "Raleigh Foodees Fest",
+    "organizer": "FoodeesFest",
+    "sources": [
+      "https://www.eventeny.com/events/raleigh-foodees-fest-31868/",
+      "https://www.eventeny.com/events/vendor/?id=51551",
+      "https://www.foodeesfest.com/vendors/raleigh-nc-2027"
+    ],
+    "venue_terms": [
+      "Triangle Town Blvd"
+    ],
+    "publish": true,
+    "instagram": [],
+    "market_url": "https://www.foodeesfest.com/vendors/raleigh-nc-2027"
+  },
+  {
+    "key": "athena-sas-cary",
+    "city": "Cary",
+    "slug": "athena-leadership-conference-sas-cary",
+    "market_name": "ATHENA Leadership Conference & Awards",
+    "organizer": "ATHENA of the Triangle",
+    "sources": [
+      "https://athenatriangle.org/2027-athena-leadership-conference/",
+      "https://athenatriangle.org/2027-athena-leadership-conference-vendor-application/"
+    ],
+    "venue_terms": [
+      "SAS Campus",
+      "Cary"
+    ],
+    "publish": true,
+    "instagram": [
+      "athena_triangle"
+    ],
+    "market_url": "https://athenatriangle.org/2027-athena-leadership-conference/"
+  },
+  {
+    "key": "durham-craft-market-pavilion",
+    "organizer": "Durham Craft Market",
+    "city": "Durham",
+    "market_name": "Durham Craft Market",
+    "slug": "durham-craft-market",
+    "sources": [
+      "https://www.durhamcraftmarket.com/holiday-market.html",
+      "https://www.durhamcraftmarket.com/membership.html"
+    ],
+    "instagram": [
+      "thedurhamcraftmarket"
+    ],
+    "venue_terms": [
+      "Durham Central Park"
+    ],
+    "publish": false
   }
 ]
