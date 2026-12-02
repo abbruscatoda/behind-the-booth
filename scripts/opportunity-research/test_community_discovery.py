@@ -38,6 +38,20 @@ class CommunityTests(unittest.TestCase):
   item['receipts'].append({'url':FORM,'role':'fee','text':'Booth space $25. Additional electricity $40, subject to availability.','access':'public_read','checked_at':NOW.isoformat()})
   item['proposal']['pricing_options']=[{'kind':'addon','label':'Electricity','amount':40,'unit':'event','conditions':'Subject to availability.','applicable':True,'source_url':FORM}]
   self.assertEqual(verify_research_lead(item,NOW)['candidate']['pricing_options'][0]['amount'],40)
+ def test_dated_vendor_invitation_can_link_a_seasonal_form_with_product_exclusions(self):
+  item=lead('form')
+  item['receipts'][1]['text']=(
+   'Songbird Holiday Market. December 12, 2026. Interested in vending? Apply here: '+FORM
+  )
+  item['receipts'].append({
+   **item['receipts'][1], 'text':(
+    '2026 market vendor application. We are not accepting vendors in the following categories: Candles. '
+    'Saturday December 12th. Vendor fee $40 per booth. Submit.'
+   )
+  })
+  self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'open')
+  item['receipts'][2]['text']+=' We are not accepting new vendors.'
+  self.assertEqual(verify_research_lead(item,NOW)['candidate']['availability'],'closed')
  def test_general_email_is_not_a_vendor_call(self):
   item=lead();item['receipts'][1]['text']='Contact vendors@songbird.bar for general inquiries. Songbird Holiday Market.'
   with self.assertRaisesRegex(Uncertain,'invitation'):verify_research_lead(item,NOW)

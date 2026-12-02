@@ -671,5 +671,27 @@
       "Durham Central Park"
     ],
     "publish": false
+  },
+  {
+    "key": "everglow-pourworks-raleigh",
+    "organizer": "EverGlow Candle Company",
+    "city": "Raleigh",
+    "market_name": "The Glow Market at Pourworks",
+    "slug": "the-glow-market-at-pourworks",
+    "market_url": "https://www.eventbrite.com/e/the-glow-market-glow-all-the-way-tickets-2004787601684",
+    "sources": [
+      "https://www.eventbrite.com/e/the-glow-market-glow-all-the-way-tickets-2004787601684",
+      "https://forms.gle/qxaDmXEPncbtDTMZ8",
+      "https://docs.google.com/forms/d/e/1FAIpQLSfukiGyU5G-kMlJD_LCqTI179NV8sNvgD3TrhgGPSrZzfKhfw/viewform?usp=send_form"
+    ],
+    "venue_terms": [
+      "Pourworks",
+      "Six Forks",
+      "Raleigh"
+    ],
+    "publish": true,
+    "instagram": [
+      "everglowcandleco"
+    ]
   }
 ]
