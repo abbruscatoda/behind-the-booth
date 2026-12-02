@@ -41,13 +41,20 @@ class RegionalTests(unittest.TestCase):
   hits,stats=regional.search_results(NOW,feed)
   self.assertIn(EVENT,hits);self.assertEqual(stats['queries_succeeded'],24+len(regional.social_queries(NOW)))
   self.assertTrue(all('site:eventeny' not in parse_qs(urlparse(url).query)['q'][0] for url in feed.calls))
- def test_daily_pair_covers_every_distinct_watchlist_handle(self):
+ def test_profile_rotation_covers_every_distinct_watchlist_handle(self):
   from community_discovery import WATCHLIST
-  searches=regional.social_queries(NOW.replace(hour=13))+regional.social_queries(NOW.replace(hour=16))
-  for entry in WATCHLIST:
-   for handle in entry['instagram']:self.assertTrue(any('"'+handle+'"' in query for query in searches))
+  handles={handle for entry in WATCHLIST for handle in entry['instagram']}
+  slots=(len(handles)+regional.MAX_PROFILE_QUERIES-1)//regional.MAX_PROFILE_QUERIES
+  searches=[
+   query
+   for slot in range(max(2,slots))
+   for query in regional.social_queries((NOW+timedelta(days=slot//2)).replace(hour=(13,16)[slot%2]))
+   if query.startswith(regional.IG_SITE)
+  ]
+  self.assertEqual({query.split('"')[1] for query in searches},handles)
+
  def test_reviewed_instagram_post_is_a_hint_even_without_city_in_caption(self):
-  query=next(q for q in regional.social_queries(NOW.replace(hour=13))+regional.social_queries(NOW.replace(hour=16)) if '"bullcitytreasurehunt"' in q)
+  query='site:instagram.com "bullcitytreasurehunt" "market"'
   url='https://www.instagram.com/p/abc123/'
   self.assertTrue(regional.relevant_result(url,'bullcitytreasurehunt','Applications open for Lover Grl market',query))
   self.assertFalse(regional.relevant_result(url,'unrelated account','Applications open for a market in Greensboro NC',query))
@@ -55,7 +62,7 @@ class RegionalTests(unittest.TestCase):
   self.assertFalse(regional.relevant_result(url,'bullcitytreasurehunt','A pleasant sunset',query))
  def test_vendor_schedule_caption_is_discovery_only_even_without_vendor_call(self):
   from community_discovery import WATCHLIST
-  searches=regional.social_queries(NOW.replace(hour=13))+regional.social_queries(NOW.replace(hour=16))
+  searches=[query for slot in range(4) for query in regional.social_queries((NOW+timedelta(days=slot//2)).replace(hour=(13,16)[slot%2]))]
   for handle,caption in [('yggthreads','December events'),('emberartisanstudio','Upcoming events'),('ohemgee_stickers','November markets')]:
    query=next(q for q in searches if '"'+handle+'"' in q)
    self.assertIn('upcoming events',query)

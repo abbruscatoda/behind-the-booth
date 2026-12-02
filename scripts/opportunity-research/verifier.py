@@ -58,7 +58,8 @@ HOSTS.update({'www.theoptimistraleigh.com','www.songbird.bar','www.nomadascoffee
  'brightsidebooksandwine.com','www.brightsidebooksandwine.com','flex-club.com','www.flex-club.com',
  'www.wolfeandporter.com','wolfeandporter.com',
  'www.boylanheightsartwalk.com','boylanheightsartwalk.com','www.theatreraleigh.com','theatreraleigh.com',
- 'www.thebunnyhive.com','thebunnyhive.com'})
+ 'www.thebunnyhive.com','thebunnyhive.com',
+ 'www.shakorihillsgrassroots.org','www.foodeesfest.com','athenatriangle.org'})
 MAX_SOURCE_BYTES=4_000_000
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 def norm(value):return re.sub(r'[^a-z0-9]','',value.lower())
@@ -70,6 +71,9 @@ def valid_url(url):
  if p.hostname in {'www.theatreraleigh.com','theatreraleigh.com'} and (p.path.rstrip('/')!='/holiday-artist-market' or p.query):return False
  if p.hostname in {'www.thebunnyhive.com','thebunnyhive.com'} and (p.path.rstrip('/')!='/raleigh' or p.query):return False
  if p.hostname in {'www.wolfeandporter.com','wolfeandporter.com'} and (p.path.rstrip('/')!='/events' or p.query):return False
+ if p.hostname=='www.shakorihillsgrassroots.org' and (p.path.rstrip('/') not in {'/new-page-1','/contact-us'} or p.query):return False
+ if p.hostname=='www.foodeesfest.com' and (p.path.rstrip('/')!='/vendors/raleigh-nc-2027' or p.query):return False
+ if p.hostname=='athenatriangle.org' and (p.path.rstrip('/') not in {'/2027-athena-leadership-conference','/2027-athena-leadership-conference-vendor-application'} or p.query):return False
  if p.hostname=='www.paperandstarsstudio.com' and (p.path.rstrip('/') not in {'/apply','/rsvp'} or p.query):return False
  if p.hostname=='www.houseofblossomandbone.com' and (p.path.rstrip('/') not in {'/ncfaeriefestival','/vendors','/vendoragreement'} or p.query):return False
  if p.hostname=='ccs-raleigh.com' and (not re.fullmatch(r'/events/(?:[a-z0-9-]+/?)?',p.path) or p.query):return False
