@@ -13,7 +13,7 @@ const ready=(async()=>{
   await db.exec(await readFile(new URL('./fixtures/membership.sql',import.meta.url),'utf8'));
   try{await db.exec(await readFile(new URL('../supabase/migrations/20261122232113_opportunity_membership_and_alerts.sql',import.meta.url),'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261123005456_opportunity_alert_worker_authorization.sql',import.meta.url),'utf8'));
-    await db.exec(await readFile(new URL('../supabase/migrations/20261206160933_opportunity_map_locations.sql',import.meta.url),'utf8'));}
+    await db.exec(await readFile(new URL('../supabase/migrations/20261206161403_opportunity_map_locations.sql',import.meta.url),'utf8'));}
   catch(error){delete error.query;throw error;}
 })();
 async function value(sql,params=[]){return (await db.query(sql,params)).rows[0]?.result;}
