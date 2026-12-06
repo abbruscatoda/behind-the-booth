@@ -228,7 +228,10 @@
       "quirkygrrrlmagic",
       "rising_thistle",
       "myrtlebeefarms",
-      "peel_gallery"
+      "peel_gallery",
+      "maddiecakesbakehouse1",
+      "provenancesupplync",
+      "sunnyspotpottery"
     ],
     "venue_terms": [],
     "publish": false
@@ -488,10 +491,12 @@
     "market_name": "The Patchwork Market",
     "slug": "the-patchwork-market",
     "sources": [
-      "https://thepatchworkmarket.com/applytobeavendor/"
+      "https://thepatchworkmarket.com/applytobeavendor/",
+      "https://thepatchworkmarket.com/kept-apply/"
     ],
     "instagram": [
-      "patchworkmarket"
+      "patchworkmarket",
+      "keptvintagemarket"
     ],
     "venue_terms": [
       "Durham Armory"
@@ -693,5 +698,56 @@
     "instagram": [
       "everglowcandleco"
     ]
+  },
+  {
+    "key": "hummingbird-public-markets",
+    "organizer": "Hummingbird Market",
+    "city": "Raleigh",
+    "market_name": "Hummingbird Market",
+    "slug": "hummingbird-public-markets",
+    "sources": [
+      "https://hummingbirdmarketnc.com/vend",
+      "https://linktr.ee/hummingbirdmarketnc"
+    ],
+    "instagram": [
+      "hummingbirdmarketnc"
+    ],
+    "venue_terms": [],
+    "publish": false
+  },
+  {
+    "key": "nora-cafe-raleigh",
+    "organizer": "NoRa Cafe",
+    "city": "Raleigh",
+    "market_name": "NoRa Community Pop-Up Market",
+    "slug": "nora-community-pop-up-market",
+    "sources": [
+      "https://www.noracafenc.com/nora-night",
+      "https://www.noracafenc.com/calendar"
+    ],
+    "instagram": [
+      "noracafe_nc"
+    ],
+    "venue_terms": [
+      "NoRa Cafe"
+    ],
+    "publish": false
+  },
+  {
+    "key": "wright-village-raleigh",
+    "organizer": "The Wright Village",
+    "city": "Raleigh",
+    "market_name": "Wright Village Markets",
+    "slug": "wright-village-markets",
+    "sources": [
+      "https://www.thewrightvillage.com/events"
+    ],
+    "instagram": [
+      "thewrightvillagerdu"
+    ],
+    "venue_terms": [
+      "Wright"
+    ],
+    "publish": false
   }
 ]
