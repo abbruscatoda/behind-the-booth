@@ -33,6 +33,14 @@ SOURCES = (
  ('Haven Farm','Knightdale','https://www.havenofknightdale.com/work-with-haven'),
  ('NC Vintage Bazaar','Raleigh','https://ncvintagebazaar.com/vendor-booths/'),
  ('The Patchwork Market','Durham','https://thepatchworkmarket.com/applytobeavendor/'),
+ ('KEPT Vintage Market','Durham','https://thepatchworkmarket.com/kept-apply/'),
+ ('Hummingbird Market public applications','Raleigh','https://hummingbirdmarketnc.com/vend'),
+ ('Hummingbird Market application links','Raleigh','https://linktr.ee/hummingbirdmarketnc'),
+ ('NoRa Cafe','Raleigh','https://www.noracafenc.com/nora-night'),
+ ('The Wright Village','Raleigh','https://www.thewrightvillage.com/events'),
+ ('Sneaky Penguin Brewing','Raleigh','https://www.sneakypenguinbrewing.com/events'),
+ ('Nomadas Coffee','Durham','https://www.nomadascoffee.com/'),
+ ('The Durham Hotel','Durham','https://www.thedurham.com/events/'),
  ('Rebus Works','Raleigh','https://www.rebusworks.us/sundayfundaymarket'),
  ('Raleigh Retro Gamers','Raleigh','https://raleighretrogamers.com/vendors/'),
  ('The MAKRS Society','Raleigh','https://makrs.com/market-applications'),
@@ -322,9 +330,16 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
   followed.add(target)
   try:
    inner,_=fetcher.get(target)
-   extra_events,extra_apps,_=extract_links(inner,target)
+   extra_events,extra_apps,extra_leads=extract_links(inner,target)
    events.update(extra_events)
    apps.update(extra_apps)
+   # Keep second-hop vendor forms rather than losing them at an application hub.
+   for url,label in sorted(extra_leads):
+    if valid_url(url):
+     raw_leads.setdefault(url,{'target_url':url,'source_url':target,
+       'title':(label or 'Vendor application')[:160],
+       'organizer':entry['organizer'],'city':entry['city'],
+       'notes':'Found via a curated organizer application hub; date and intake still need verification.'})
   except Exception:
    continue
  # Recognized vendor-application links can supply their *own* Eventeny event URL.
