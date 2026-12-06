@@ -1,0 +1,71 @@
+.frame {
+  height: clamp(320px, 57svh, 545px);
+  width: 100%;
+  background: #eee9dc;
+  font-family: inherit;
+}
+
+.frame :global(.leaflet-control-zoom a) {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  color: #07472b;
+  background: #fffcf6;
+}
+
+.pin, .cluster {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  text-align: center;
+  color: #fffdf8;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pin > span, .cluster > span {
+  display: grid;
+  place-items: center;
+  min-width: 29px;
+  height: 29px;
+  padding: 0 4px;
+  border: 2px solid #fffcf6;
+  border-radius: 999px;
+  background: #07472b;
+  box-shadow: 0 1px 4px #25252166;
+}
+
+.town > span {
+  color: #07472b;
+  background: #fffcf6;
+  border-color: #07472b;
+}
+
+.cluster > span {
+  min-width: 34px;
+  height: 34px;
+  background: #255e44;
+  box-shadow: 0 0 0 3px #07472b30;
+}
+
+.pin:focus-visible, .cluster:focus-visible {
+  outline: 2px solid #07472b;
+  border-radius: 50%;
+}
+
+.placeLabel {
+  pointer-events: none;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  color: #474a3d;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 0 3px #fffcf6, 0 0 3px #fffcf6, 0 0 5px #fffcf6;
+}
+
+.placeLabel span {
+  display: inline-block;
+  transform: translateX(-50%);
+}

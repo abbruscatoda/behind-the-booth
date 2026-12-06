@@ -12,7 +12,8 @@ const db=new PGlite();
 const ready=(async()=>{
   await db.exec(await readFile(new URL('./fixtures/membership.sql',import.meta.url),'utf8'));
   try{await db.exec(await readFile(new URL('../supabase/migrations/20261122232113_opportunity_membership_and_alerts.sql',import.meta.url),'utf8'));
-    await db.exec(await readFile(new URL('../supabase/migrations/20261123005456_opportunity_alert_worker_authorization.sql',import.meta.url),'utf8'));}
+    await db.exec(await readFile(new URL('../supabase/migrations/20261123005456_opportunity_alert_worker_authorization.sql',import.meta.url),'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261206161403_opportunity_map_locations.sql',import.meta.url),'utf8'));}
   catch(error){delete error.query;throw error;}
 })();
 async function value(sql,params=[]){return (await db.query(sql,params)).rows[0]?.result;}
@@ -59,6 +60,20 @@ test('membership and opt-in database contracts',async t=>{
       const list=await role('authenticated',id,()=>value('select public.btb_public_opportunities() as result'),extra);
       assert.equal(list.is_member,false);
     }
+  });
+  await t.test('venue coordinates follow opportunity membership and visibility',async()=>{
+    const hidden='cccccccc-0004-4000-8000-000000000004';
+    const readMap=(idList=[first,second,durham,hidden])=>value('select public.btb_opportunity_map_locations($1) as result',[idList]);
+    await db.exec("insert into btb_private.opportunity_map_locations values ('raleigh','nc','local park',35.781,-78.645)");
+    await assert.rejects(role('anon',null,readMap),/permission denied/);
+    await assert.rejects(role('authenticated',user,()=>db.query('select * from btb_private.opportunity_map_locations')),/permission denied/);
+    assert.deepEqual(await role('authenticated',user,readMap),{[first]:[35.781,-78.645],[second]:[35.781,-78.645]});
+    assert.deepEqual(await role('authenticated',user,()=>readMap(Array(101).fill(first))),{});
+    assert.deepEqual(await role('authenticated',user,readMap,{is_anonymous:true}),{});
+    assert.deepEqual(await role('authenticated','33333333-3333-4333-8333-333333333333',readMap),{});
+    await db.query("update public.vendor_opportunities set venue='Moved venue' where id=$1",[second]);
+    assert.deepEqual(await role('authenticated',user,readMap),{[first]:[35.781,-78.645]});
+    await db.query("update public.vendor_opportunities set venue='Local park' where id=$1",[second]);
   });
   await t.test('no subscription is created by reading; settings are private and cannot enqueue delivery',async()=>{
     assert.equal(await role('authenticated',user,()=>value('select public.btb_my_opportunity_alerts() as result')),null);

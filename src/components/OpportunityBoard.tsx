@@ -1,15 +1,27 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import OpportunityCard from "./OpportunityCard";
 import OpportunityDetailsDialog from "./OpportunityDetailsDialog";
 import OpportunityPreviewCard from "./OpportunityPreviewCard";
+import type { OpportunityMapProps } from "./OpportunityMap";
 import { accountLink } from "../lib/accountLinks";
 import { createClient } from "../lib/supabase/client";
 import { isNewlyPosted, isPostedSince } from "../lib/opportunityRecency";
 import { opportunityCategoryStatus } from "../lib/opportunityCategories";
 import { filterOpportunities, sortOpportunities, statusLabel, VENDOR_CATEGORIES, type Opportunity, type OpportunitySort, type OpportunityFilters } from "../lib/opportunities";
 import { defaultOpportunityFilters, defaultOpportunitySort, readOpportunitySearch, writeOpportunitySearch } from "../lib/opportunitySearchUrl";
+
+const OpportunityMap = dynamic<OpportunityMapProps>(
+ () => import("./OpportunityMap").catch(() => ({
+  default: ({onShowList}: OpportunityMapProps) => <p role="status" className="mt-4 text-sm">
+   The map couldn’t load. <button type="button" onClick={onShowList} className="min-h-11 font-semibold text-[#07472B] underline">Show list</button>
+  </p>,
+ })),
+ {ssr:false, loading:() => <p role="status" className="mt-4 text-sm">Loading map…</p>},
+);
+const mapBadgeUntil = Date.UTC(2026, 11, 21, 5);
 
 /** Counts only selections tucked into the optional panel. */
 function additionalFilterCount(filters: OpportunityFilters): number {
@@ -25,6 +37,9 @@ export default function OpportunityBoard({ marketId, compact = false }: { market
  const [urlReady,setUrlReady]=useState(false),[shareMessage,setShareMessage]=useState("");
  const [sort,setSort]=useState<OpportunitySort>(defaultOpportunitySort),[refresh,setRefresh]=useState(0),[saved,setSaved]=useState<string[]>([]),[saving,setSaving]=useState<string|null>(null),[message,setMessage]=useState("");
  const [selectedOpportunity,setSelectedOpportunity]=useState<Opportunity|null>(null);
+ const [view,setView]=useState<"list"|"map">("list");
+ const canShowMap=!compact&&!marketId;
+ const showMap=canShowMap&&view==="map";
  const [messageOpportunityId,setMessageOpportunityId]=useState<string|null>(null);
  const [moreFiltersOpen,setMoreFiltersOpen]=useState(false);
  const [lastVisit,setLastVisit]=useState<string|null>(null);
@@ -93,7 +108,10 @@ export default function OpportunityBoard({ marketId, compact = false }: { market
   if(target){target.scrollIntoView({block:"start"});followedHash.current=id;}
  },[loading,error,items]);
  useEffect(()=>{if(loading||!member)return;const url=new URL(window.location.href);const requested=url.searchParams.get("details");const found=items.find(item=>item.id===requested&&item.access!=="preview");if(found){setSelectedOpportunity(found);url.searchParams.delete("details");window.history.replaceState(window.history.state,"",url.href);}},[items,loading,member]);
- const visible=sortOpportunities(filterOpportunities(items,member?filters:{...filters,deadlineBefore:""},lastVisit,reviewedAt),!member&&sort==="deadline"?"date":sort);
+ const visible=useMemo(() => sortOpportunities(
+  filterOpportunities(items,member?filters:{...filters,deadlineBefore:""},lastVisit,reviewedAt),
+  !member&&sort==="deadline"?"date":sort,
+ ),[items,member,filters,lastVisit,reviewedAt,sort]);
  const cards=compact?visible.slice(0,3):visible;
  const activeItems=items.filter(item=>["open","limited","waitlist","announced"].includes(item.effective_status));
  const recentCount=activeItems.filter(item=>isNewlyPosted(item,reviewedAt)).length;
@@ -242,9 +260,19 @@ export default function OpportunityBoard({ marketId, compact = false }: { market
     </button>)}
   </div>}
   <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#252521]/15 pt-3">
-   <p role="status" className="text-sm text-[#55554E]">
-    {loading?"Checking opportunities…":<><strong className="text-[#252521]">{visible.length}</strong> {visible.length===1?"opportunity":"opportunities"}{unconfirmedCount?" · "+unconfirmedCount+" categories unconfirmed":""}</>}
-   </p>
+   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <p role="status" className="text-sm text-[#55554E]">
+     {loading?"Checking opportunities…":<><strong className="text-[#252521]">{visible.length}</strong> {visible.length===1?"opportunity":"opportunities"}{unconfirmedCount?" · "+unconfirmedCount+" categories unconfirmed":""}</>}
+    </p>
+    {canShowMap&&<div role="group" aria-label="Opportunity view" className="inline-flex rounded-sm border border-[#07472B]/45 bg-[#FFFCF6]">
+     {(["list","map"] as const).map(option=><button key={option} type="button" aria-pressed={view===option}
+      onClick={()=>setView(option)}
+      className="flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-[#07472B] hover:bg-[#E9E7DA] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#07472B] aria-pressed:bg-[#07472B] aria-pressed:text-white">
+      {option==="list"?"List":"Map"}
+      {option==="map"&&reviewedAt>0&&reviewedAt<mapBadgeUntil&&<span aria-hidden="true" className="rounded-sm bg-[#F4E4D5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#813B28]">New</span>}
+     </button>)}
+    </div>}
+   </div>
    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
     <button type="button" onClick={()=>void copySearchLink()} className={action}>Copy search link</button>
     <button type="button" onClick={resetAll} className={action}>Clear filters</button>
@@ -255,8 +283,8 @@ export default function OpportunityBoard({ marketId, compact = false }: { market
  </section>}
  {!compact&&sort==="deadline"&&<p className="mt-3 text-xs leading-relaxed text-[#626C57]">Event-specific deadlines appear first. Series deadlines and unconfirmed cutoffs appear afterward, ordered by event date.</p>}
  {!compact&&filters.posted==="since"&&lastVisit&&<p className="mt-3 text-xs text-[#626C57]">Showing opportunities first published since your previous visit to this page on this browser.</p>}
- {message&&!cards.some(item=>item.id===messageOpportunityId)&&<p role="status" className="my-5 border-l-2 border-[#07472B] bg-[#E9E7DA] p-4 text-sm">{message} <Link href="/login" className="font-semibold underline">My Account →</Link></p>}
- {error?<div role="alert" className="mt-6"><p>{error}</p><button onClick={()=>setRefresh(value=>value+1)} className="mt-3 font-semibold underline">Refresh opportunities</button></div>:loading?<p role="status" className="mt-6">Loading opportunities…</p>:visible.length===0?<p className="mt-6 text-[#55554E]">{compact?"No recently verified vendor applications or waitlists are listed for this market right now.":"No opportunities match these filters. Try another location or month, include unconfirmed categories, or show all statuses."}</p>:<div className={`mt-4 grid items-start gap-4 ${compact?"":"md:grid-cols-2 lg:grid-cols-3"}`}>
+ {message&&(showMap||!cards.some(item=>item.id===messageOpportunityId))&&<p role="status" className="my-5 border-l-2 border-[#07472B] bg-[#E9E7DA] p-4 text-sm">{message} <Link href="/login" className="font-semibold underline">My Account →</Link></p>}
+ {error?<div role="alert" className="mt-6"><p>{error}</p><button onClick={()=>setRefresh(value=>value+1)} className="mt-3 font-semibold underline">Refresh opportunities</button></div>:loading?<p role="status" className="mt-6">Loading opportunities…</p>:visible.length===0?<p className="mt-6 text-[#55554E]">{compact?"No recently verified vendor applications or waitlists are listed for this market right now.":"No opportunities match these filters. Try another location or month, include unconfirmed categories, or show all statuses."}</p>:showMap?<OpportunityMap items={items} visible={visible} member={member} onViewDetails={setSelectedOpportunity} joinHref={joinHref} onShowList={()=>setView("list")} />:<div className={`mt-4 grid items-start gap-4 ${compact?"":"md:grid-cols-2 lg:grid-cols-3"}`}>
  {cards.map(item=>item.access==="preview"?<OpportunityPreviewCard key={item.id} item={item} joinHref={joinHref(item.id)} />:<OpportunityCard
    key={item.id}
    item={item}
