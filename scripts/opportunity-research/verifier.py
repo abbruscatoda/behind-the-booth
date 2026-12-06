@@ -61,13 +61,15 @@ HOSTS.update({'www.theoptimistraleigh.com','www.songbird.bar','www.nomadascoffee
  'www.thebunnyhive.com','thebunnyhive.com',
  'www.shakorihillsgrassroots.org','www.foodeesfest.com','athenatriangle.org'})
 HOSTS.update({'www.noracafenc.com','noracafenc.com','www.thewrightvillage.com','thewrightvillage.com',
- 'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com','www.thedurham.com','thedurham.com'})
+ 'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com','www.thedurham.com','thedurham.com',
+ 'www.trianglecrc.com'})
 MAX_SOURCE_BYTES=4_000_000
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 def norm(value):return re.sub(r'[^a-z0-9]','',value.lower())
 def clean(value):return ' '.join(unescape(value).split())
 def valid_url(url):
  p=urlparse(url)
+ if p.hostname=='www.trianglecrc.com' and (not re.fullmatch(r'/all-events(?:/merry-makers-market[a-z0-9-]*)?/?',p.path) or p.query):return False
  if p.hostname in {'www.noracafenc.com','noracafenc.com'} and (p.path.rstrip('/') not in {'','/nora-night','/calendar','/current-events-and-updates'} or p.query):return False
  if p.hostname in {'www.thewrightvillage.com','thewrightvillage.com'} and (not re.fullmatch(r'/events(?:/[a-z0-9-]+)?/?',p.path) or p.query):return False
  if p.hostname in {'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com'} and (p.path.rstrip('/') not in {'','/events'} or p.query):return False
