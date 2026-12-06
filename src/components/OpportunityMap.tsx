@@ -187,7 +187,7 @@ export default function OpportunityMap({ items, visible, member, onViewDetails, 
       <div ref={frame} aria-label="Interactive map of opportunities in the Triangle" className={styles.frame} />
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#252521]/15 bg-[#FFFCF6] px-3 py-2 text-xs text-[#55554E]">
         <span>{member ? "Green pins show listed venues. Outlined pins show the town only." : "Pins show towns. Sign in to see venue locations where available."}</span>
-        <a href="https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html" target="_blank" rel="noopener noreferrer" className="underline">Map data from U.S. Census TIGERweb</a>
+        <span>Data from <a href="https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html" target="_blank" rel="noopener noreferrer" className="underline">U.S. Census</a> and <a href="https://catalog.data.gov/dataset/mar-address-points-wake-county-nc" target="_blank" rel="noopener noreferrer" className="underline">Wake County</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>, coordinates converted)</span>
       </div>
     </div>
     {selected && <div className="mt-3 rounded-sm border border-[#07472B]/30 bg-[#FFFCF6] px-4 py-3">
