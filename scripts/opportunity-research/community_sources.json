@@ -752,5 +752,25 @@
       "Wright"
     ],
     "publish": false
+  },
+  {
+    "key": "triangle-crc-merry-makers-raleigh",
+    "organizer": "Triangle Chiropractic & Rehabilitation",
+    "city": "Raleigh",
+    "market_name": "Merry Makers' Market",
+    "slug": "merry-makers-market-triangle-crc",
+    "sources": [
+      "https://www.trianglecrc.com/all-events/merry-makers-market-dec2025-hblpc",
+      "https://www.trianglecrc.com/all-events"
+    ],
+    "instagram": [
+      "trianglecrc"
+    ],
+    "venue_terms": [
+      "Triangle CRC",
+      "2011 Falls Valley"
+    ],
+    "publish": true,
+    "market_url": "https://www.trianglecrc.com/all-events"
   }
 ]
