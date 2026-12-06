@@ -157,9 +157,33 @@ export default function OpportunityMap({ items, visible, member, onViewDetails, 
       const marker = L.marker(pin.point, {
         icon: L.divIcon({ className: `${styles.pin} ${pin.town ? styles.town : ""}`, iconSize: [40, 40], html: `<span>${count}</span>` }),
       });
-      marker.on("add", () => marker.getElement()?.setAttribute("aria-label", label));
-      const tooltip = document.createElement("span");
-      tooltip.textContent = label;
+      // Use only titles already present in the filtered, access-scoped list.
+      // Keep dense town/venue pins readable; clicking still shows every entry.
+      const titles = [...new Set(pin.items.map(item => item.title))];
+      const shownTitles = titles.slice(0, 4);
+      const remaining = titles.length - shownTitles.length;
+      const extra = remaining > 0 ? `+ ${remaining} more — select pin to view all` : "";
+      marker.on("add", () => marker.getElement()?.setAttribute("aria-label",
+        [...shownTitles, extra, label].filter(Boolean).join("; ")));
+      const tooltip = document.createElement("div");
+      tooltip.className = "whitespace-normal break-words";
+      tooltip.style.maxWidth = "min(280px, 65vw)";
+      for (const title of shownTitles) {
+        const name = document.createElement("div");
+        name.className = "font-semibold text-[#07472B]";
+        name.textContent = title;
+        tooltip.appendChild(name);
+      }
+      if (extra) {
+        const more = document.createElement("div");
+        more.className = "mt-1 text-[#55554E]";
+        more.textContent = extra;
+        tooltip.appendChild(more);
+      }
+      const location = document.createElement("div");
+      location.className = "mt-1 border-t border-[#252521]/15 pt-1 text-[#55554E]";
+      location.textContent = label;
+      tooltip.appendChild(location);
       marker.bindTooltip(tooltip, { direction: "top", offset: [0, -15] });
       marker.on("click", () => {
         if (count === 1 && pin.items[0].access !== "preview" && !pin.town) {
