@@ -60,12 +60,18 @@ HOSTS.update({'www.theoptimistraleigh.com','www.songbird.bar','www.nomadascoffee
  'www.boylanheightsartwalk.com','boylanheightsartwalk.com','www.theatreraleigh.com','theatreraleigh.com',
  'www.thebunnyhive.com','thebunnyhive.com',
  'www.shakorihillsgrassroots.org','www.foodeesfest.com','athenatriangle.org'})
+HOSTS.update({'www.noracafenc.com','noracafenc.com','www.thewrightvillage.com','thewrightvillage.com',
+ 'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com','www.thedurham.com','thedurham.com'})
 MAX_SOURCE_BYTES=4_000_000
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 def norm(value):return re.sub(r'[^a-z0-9]','',value.lower())
 def clean(value):return ' '.join(unescape(value).split())
 def valid_url(url):
  p=urlparse(url)
+ if p.hostname in {'www.noracafenc.com','noracafenc.com'} and (p.path.rstrip('/') not in {'','/nora-night','/calendar','/current-events-and-updates'} or p.query):return False
+ if p.hostname in {'www.thewrightvillage.com','thewrightvillage.com'} and (not re.fullmatch(r'/events(?:/[a-z0-9-]+)?/?',p.path) or p.query):return False
+ if p.hostname in {'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com'} and (p.path.rstrip('/') not in {'','/events'} or p.query):return False
+ if p.hostname in {'www.thedurham.com','thedurham.com'} and (not re.fullmatch(r'/events(?:/[a-z0-9-]+)?/?',p.path) or p.query):return False
  if p.hostname in {'brightsidebooksandwine.com','www.brightsidebooksandwine.com','flex-club.com','www.flex-club.com'} and (p.path.rstrip('/') or p.query):return False
  if p.hostname in {'www.boylanheightsartwalk.com','boylanheightsartwalk.com'} and (p.path.rstrip('/') not in {'','/artwalk-application-guidelines'} or p.query):return False
  if p.hostname in {'www.theatreraleigh.com','theatreraleigh.com'} and (p.path.rstrip('/')!='/holiday-artist-market' or p.query):return False
@@ -77,7 +83,7 @@ def valid_url(url):
  if p.hostname=='www.paperandstarsstudio.com' and (p.path.rstrip('/') not in {'/apply','/rsvp'} or p.query):return False
  if p.hostname=='www.houseofblossomandbone.com' and (p.path.rstrip('/') not in {'/ncfaeriefestival','/vendors','/vendoragreement'} or p.query):return False
  if p.hostname=='ccs-raleigh.com' and (not re.fullmatch(r'/events/(?:[a-z0-9-]+/?)?',p.path) or p.query):return False
- if p.hostname=='linktr.ee' and (p.path.rstrip('/') not in {'/Grlmarket','/oakandinknc','/frontpaigemedia','/brightsidebooksandwine'} or p.query):return False
+ if p.hostname=='linktr.ee' and (p.path.rstrip('/') not in {'/Grlmarket','/oakandinknc','/frontpaigemedia','/brightsidebooksandwine','/hummingbirdmarketnc'} or p.query):return False
  if p.hostname=='forms.monday.com' and (not re.fullmatch(r'/forms/[a-f0-9]{32}',p.path) or p.query not in ('','r=use1')):return False
  if p.hostname=='downtownraleigh.org' and (p.path.rstrip('/')!='/do/fairy-lights-bazaar' or p.query):return False
  if p.hostname=='www.cognitoforms.com' and (p.query or p.path!='/TownOfWakeForestPRCR1/_2027TownOfWakeForestParksRecreationCulturalResourcesSpecialEventFoodVendingOpportun'):return False
