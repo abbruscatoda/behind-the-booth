@@ -167,7 +167,9 @@ export default function OpportunityMap({ items, visible, member, onViewDetails, 
         [...shownTitles, extra, label].filter(Boolean).join("; ")));
       const tooltip = document.createElement("div");
       tooltip.className = "whitespace-normal break-words";
-      tooltip.style.maxWidth = "min(280px, 65vw)";
+      // Leaflet positions its tooltip absolutely; max-width alone can shrink
+      // the content to a narrow column. Set an explicit, responsive width.
+      tooltip.style.width = "min(340px, 70vw)";
       for (const title of shownTitles) {
         const name = document.createElement("div");
         name.className = "font-semibold text-[#07472B]";
