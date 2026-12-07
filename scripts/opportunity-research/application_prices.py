@@ -115,3 +115,46 @@ def published_price_options(blocks,url,digest,scope=''):
         key=(norm(option['label']),option['unit'],option['kind'])
         conflicts.setdefault(key,set()).add(option['amount'])
     return [o for o in options if len(conflicts[(norm(o['label']),o['unit'],o['kind'])])==1][:12]
+
+
+# Whole space labels, rather than arbitrary dollar amounts, identify tiers.
+SPACE_LABEL=re.compile(r"(?:(?:half |full |single |double |standard )?(?:table(?: spaces?)?|booth|stall)(?: (?:fee|cost|price)s?)?|(?:\d{1,2}\s*[′'’]?\s*[x×]\s*\d{1,2}\s*[′'’]?)(?:\s+(?:mega corner|corner|space|booth|tent))?)",re.I)
+EXTRA_PRICE=re.compile(r"\b(?:sponsor(?:ship)?|admission|deposit|electricity|power|rental|cancellation|late fee|processing|additional space|second space|special request|parking|insurance|permit|commission|add.on)\b",re.I)
+
+def website_space_options(doc,url,digest):
+    """Read one unambiguous space-price table on the exact application.
+    Multiple tables may be different events: do not combine them.
+    """
+    tables=[]
+    for table in doc.root.walk():
+        if table.tag!='table':continue
+        rows=[]
+        for row in table.walk():
+            if row.tag!='tr':continue
+            cells=[visible_text(n) for n in row.children if hasattr(n,'tag') and n.tag in {'td','th'}]
+            if len(cells)<2:continue
+            label=cells[0].strip()
+            if not SPACE_LABEL.fullmatch(label) or EXTRA_PRICE.search(label):continue
+            matches=list(MONEY.finditer(cells[1]))
+            if len(matches)!=1:continue
+            value=float(matches[0][1].replace(',',''))
+            if not 0<=value<=20000:continue
+            excerpt=' '.join(cells)
+            unavailable=bool(re.search(r'sold out|unavailable|fully booked|waitlist only',excerpt,re.I))
+            unit='season' if re.search(r'per season|full season',excerpt,re.I) else 'day' if re.search(r'per day|each day',excerpt,re.I) else 'event'
+            rows.append({'label':label,'amount':value,'unit':unit,'kind':'booth','applicable':not unavailable,'conditions':excerpt[:400],
+                         'source_url':url,'source_hash':digest,'excerpt':excerpt[:350],**({'unavailable':True} if unavailable else {})})
+        if len(rows)>=2 and len({norm(r['label']) for r in rows})==len(rows):tables.append(rows)
+    if len(tables)!=1:return []
+    return tables[0][:12]
+
+def exact_annual_application_fee(text,url,digest):
+    """A separately stated annual charge; preserve the organizer's wording."""
+    match=re.search(r'\$\s*([\d,]+(?:\.\d{1,2})?)\s+(?:non[- ]?refundable\s+)?application fee\b[^.!?]{0,180}[.!?]?(?:\s*You only pay[^.!?]{0,100}[.!?]?)?',text,re.I)
+    if not match:return None
+    amount=float(match[1].replace(',',''))
+    if not 0<=amount<=20000:return None
+    clause=match[0]
+    if not re.search(r'once (?:per|each) year|one time each year|once annually',clause,re.I):return None
+    return {'label':'Annual application fee','amount':amount,'kind':'application','unit':'application','applicable':True,'conditions':clause[:400],
+            'source_url':url,'source_hash':digest,'excerpt':clause[:350]}

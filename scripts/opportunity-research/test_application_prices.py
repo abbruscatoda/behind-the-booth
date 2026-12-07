@@ -3,7 +3,7 @@ import json,unittest
 from datetime import datetime,timezone
 from verifier import Document
 from google_forms import read_public_form
-from application_prices import published_price_options,public_form_url,vendor_form_links
+from application_prices import published_price_options,public_form_url,vendor_form_links,website_space_options,exact_annual_application_fee
 from fact_research import audit_item
 from test_fact_research import Fetch,item,documents
 
@@ -67,3 +67,13 @@ class ApplicationPriceTests(unittest.TestCase):
     def test_unlinked_hub_never_borrows_a_related_events_forms(self):
         with self.assertRaisesRegex(ValueError,'no longer binds'):
             audit({SOURCE:'<p>Brewgaloo 2027</p>',HUB:f'<a href="{APP}">Vendors</a>',APP:form('<p>Booth fee: $999.</p>')})
+
+    def test_organizer_table_retains_every_booth_size_and_excludes_addons(self):
+        rows=[("Table spaces","$45"),("8′ × 8′","$100"),("10′ × 10′","$150"),("10′ × 10′ Corner","$200"),("16′ × 8′ Mega Corner","$225"),("Application fee","$10"),("Sponsor booth","$1000")]
+        table="<table>"+''.join(f"<tr><td>{label}</td><td>{price}</td></tr>" for label,price in rows)+"</table>"
+        prices=website_space_options(Document(table),SOURCE,'a'*64)
+        self.assertEqual([p['amount'] for p in prices],[45,100,150,200,225])
+        self.assertEqual(website_space_options(Document(table+table),SOURCE,'a'*64),[])
+        fee=exact_annual_application_fee("A $10 non-refundable application fee is required. You only pay the application fee one time each year!",SOURCE,'a'*64)
+        self.assertEqual(fee['amount'],10)
+        self.assertIn('one time each year',fee['conditions'])

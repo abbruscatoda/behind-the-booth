@@ -13,7 +13,7 @@ from verifier import Uncertain, valid_url, norm
 from category_rules import visible_text, nodes_with_parents, price_rows
 from form_fees import extract_labeled_fees,extract_linked_fee_options
 from official_fee_documents import inspect_official_fee_documents
-from application_prices import application_materials,published_price_options
+from application_prices import application_materials,published_price_options,website_space_options,exact_annual_application_fee
 
 POLICY = 'published-field-evidence-v1'
 MONTHS = {name: i + 1 for i, name in enumerate(
@@ -236,12 +236,23 @@ def audit_item(item, fetcher, now=None, document_inspector=inspect_official_fee_
         if options:
             costs_status='options';costs_summary='Published prices from the linked vendor applications. Compare each vendor type, space and payment condition; these are not one universal fee.'
             pricing_proof={k:options[0][k] for k in ('source_url','source_hash','excerpt')}
+    # Read ordinary organizer website tables from the exact bound application.
+    # Do not borrow prices from a hub for a different market.
+    if not any(o['kind']=='booth' for o in options) and not eventeny and app is not None and app_hash and not BLOCKED.search(app_text):
+        table_options=website_space_options(app,application,app_hash)
+        if table_options:
+            options.extend(table_options)
+            costs_status='options';costs_summary='Published booth and table prices for the exact application. Space type and availability determine the fee.'
+            pricing_proof={k:table_options[0][k] for k in ('source_url','source_hash','excerpt')}
+    if app_hash and not any(o['kind']=='application' for o in options):
+        annual_fee=exact_annual_application_fee(app_text,application,app_hash)
+        if annual_fee:options.append(annual_fee)
     # Exact application fees are parsed only from this specific application.
     # A booth charge, deposit or silence never becomes a $0 application fee.
     fees=extract_labeled_fees(app_text) if access in {'readable','partial'} else {}
     app_amount=fees.get('application_fee')
     if options and any(o['kind']=='application' for o in options):
-        facts['application_fee']={'status':'options','summary':'New and returning applicant charges differ; see the published options.',**proof}
+        facts['application_fee']={'status':'options','summary':'See the published application charges and payment conditions.',**proof}
     elif app_amount is not None:
         facts['application_fee']={'status':'confirmed','amount':app_amount,'summary':'The application explicitly labels this application charge.',**_proof(application,app_hash,_snippet(app_text,r'application fee|applying costs nothing|applications? are free'))}
     else:
