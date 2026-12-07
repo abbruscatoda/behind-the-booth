@@ -8,7 +8,7 @@ import { currentCoverage, coverageWithFieldFacts, coverageLabels, coverageStatus
 import { opportunityDeadline, opportunityBoothPrice, opportunityDetailSections } from "../lib/opportunityPresentation";
 import { formatAttendanceDate } from "../lib/attendanceDate";
 import { fee, safeExternalUrl, statusLabel, type Opportunity } from "../lib/opportunities";
-import { applicationFeePresentation, moneyAmount } from "../lib/opportunityFacts";
+import { applicationFeePresentation, moneyAmount, legacyBoothOptions } from "../lib/opportunityFacts";
 import { opportunityApplication } from "../lib/opportunityApplication";
 
 /** A native modal allows in-depth research without changing neighboring card heights. */
@@ -24,7 +24,7 @@ export default function OpportunityDetailsDialog({item,onClose}:{item:Opportunit
  const deadline=opportunityDeadline(item);
  const booth=opportunityBoothPrice(item);
  const applicationFee=applicationFeePresentation(item);
- const priceOptions=item.field_facts?.pricing_options ?? [];
+ const priceOptions=[...(item.field_facts?.pricing_options ?? []),...legacyBoothOptions(item)];
  const detail=opportunityDetailSections(item);
  const deadlineNotes=[...new Set([deadline.note,...detail.notes].filter(Boolean))];
  const evidence=activeCategoryEvidence(item);
@@ -59,7 +59,7 @@ export default function OpportunityDetailsDialog({item,onClose}:{item:Opportunit
    </div>
    {item.field_facts?.restrictions?.map((restriction,index)=><p key={index} className="border-l-2 border-[#AD573B] pl-3 text-sm font-semibold">{restriction}</p>)}
    {priceOptions.length>0&&<section aria-label="Published pricing options">
-     <h3 className="font-semibold">Published pricing options</h3>
+     <h3 className="font-semibold">Vendor pricing breakdown</h3>
      <p className="mt-1 text-xs text-[#626C57]">{item.field_facts?.pricing?.summary}</p>
      <ul className="mt-3 space-y-3 text-sm">{priceOptions.map((option,index)=><li key={`${option.label}-${index}`} className="border-l-2 border-[#07472B]/30 pl-3">
        <p><strong>{option.label}: {moneyAmount(option.amount)}</strong>{option.unit==="day"?" / day":option.unit==="event"?" / event":option.unit==="season"?" / season":option.unit==="application"?" to apply":""}{!option.applicable&&<strong> · {option.unavailable ? "Unavailable at source" : "Reference only"}</strong>}</p>

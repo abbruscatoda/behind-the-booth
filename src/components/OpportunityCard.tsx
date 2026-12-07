@@ -71,7 +71,7 @@ export default function OpportunityCard({
      <div className="min-w-0"><dt className="text-[11px] font-medium text-[#626C57]">{booth.label}</dt><dd className="mt-0.5 text-base font-bold leading-tight text-[#252521]">{booth.value}</dd></div>
      {showApplicationFee&&<div className="min-w-0"><dt className="text-[11px] font-medium text-[#626C57]">Application fee</dt><dd className="mt-0.5 text-sm font-semibold leading-snug">{applicationFee.value}</dd>{item.application_fee!==null&&/waived for current vendors/i.test(item.fee_notes)&&<p className="mt-1 text-[11px] leading-snug text-[#626C57]">Waived for current vendors</p>}</div>}
      {item.deposit!==null&&<div className="col-span-full text-xs text-[#55554E]">Deposit: <span className="font-semibold">{fee(item.deposit)}</span></div>}
-     {booth.note&&<p className="col-span-full text-xs leading-snug text-[#07472B]">{booth.note}</p>}
+     {booth.note&&/season|winter|summer|other pricing units/i.test(booth.note)&&<p className="col-span-full text-xs leading-snug text-[#07472B]">See additional rates in details.</p>}
    </dl>
    <p className="mt-2 text-xs leading-snug text-[#55554E]"><span className="font-semibold text-[#252521]">Search groups:</span> {categoryText}</p>
    {item.field_facts?.restrictions?.map((restriction,index)=><p key={index} className="mt-1.5 border-l-2 border-[#AD573B] pl-2.5 text-xs font-semibold leading-snug text-[#55554E]">{restriction}</p>)}

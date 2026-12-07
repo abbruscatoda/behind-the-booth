@@ -9,7 +9,7 @@ import { hasVendorRating } from "../lib/ratingColors";
 /** Public summaries are also redacted by the database, not merely hidden here. */
 export default function OpportunityPreviewCard({item,joinHref}:{item:Opportunity;joinHref:string}) {
   const booth = opportunityBoothPrice(item);
-  const priceNote = booth.note.length>130 ? "Pricing depends on the option and eligibility. See full details." : booth.note;
+  const priceNote = /season|winter|summer|other pricing units/i.test(booth.note) ? "Additional rates in details." : "";
   const rolling = item.schedule_type === "rolling_market";
   const program = item.schedule_type === "seasonal_application" || item.schedule_type === "recurring_season";
   return <article id={item.id} className="heritage-card opportunity-card flex min-w-0 scroll-mt-8 flex-col [overflow-wrap:anywhere]">

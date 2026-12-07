@@ -40,7 +40,7 @@ test("source labels distinguish organizer sites, hosted listings, applications a
 test("guest-day and season charges stay separate in cards and budget filters",()=>{
   const item={...base,field_facts:{pricing_options:[option("Guest",30,"day"),option("Full season",260,"season"),option("Part season",180,"season")]}};
   const display=opportunityBoothPrice(item);
-  assert.equal(display.value,"$30.00 / day");assert.match(display.note,/Full season: \$260.00/);
+  assert.equal(display.value,"$30 / day");assert.match(display.note,/Full season: \$260/);
   assert.equal(comparableBoothFee(item),30);
   assert.equal(filterOpportunities([item],{status:"all",search:"",maxBoothFee:"35",priceAvailability:"published"},null,0).length,1);
 });
@@ -49,10 +49,10 @@ test("unknown application fees never become free; separate applicant plans are v
   assert.equal(hasPublishedApplicationFee(base),false);
   assert.equal(hasPublishedApplicationFee({...base,application_fee:0}),true);
   assert.equal(applicationFeePresentation({...base,field_facts:{application_fee:{status:"not_listed",summary:"No separate charge identified."}}}).value,"Not separately listed");
-  assert.equal(applicationFeePresentation({...base,application_fee:0}).value,"$0.00");
-  assert.equal(applicationFeePresentation({...base,application_fee:10,field_facts:{application_fee:{status:"confirmed",amount:15,summary:"Current exact application charge."}}}).value,"$15.00");
+  assert.equal(applicationFeePresentation({...base,application_fee:0}).value,"$0");
+  assert.equal(applicationFeePresentation({...base,application_fee:10,field_facts:{application_fee:{status:"confirmed",amount:15,summary:"Current exact application charge."}}}).value,"$15");
   const plans={...base,field_facts:{pricing_options:[option("New",35,"application","application"),option("Returning",25,"application","application")]}};
-  assert.equal(applicationFeePresentation(plans).value,"$25.00–$35.00");
+  assert.equal(applicationFeePresentation(plans).value,"$25–$35");
 });
 test("a sample agreement does not establish a current event price",()=>{
   const item={...base,field_facts:{pricing:{status:"varies_by_event",summary:"Confirm your event rate."},pricing_options:[option("Sample resident price",30,"program","booth",false)]}};
@@ -61,7 +61,7 @@ test("a sample agreement does not establish a current event price",()=>{
 test("older prose prices cannot contradict the newly source-checked options",()=>{
   const item={...base,fee_notes:"Guest $20 per day. Exact cost not verified. Fees are nonrefundable.",eligibility:"Bring your own table.",field_facts:{pricing_options:[option("Guest",30,"day")]}};
   assert.deepEqual(opportunityDetailSections(item).fees,["Fees are nonrefundable."]);
-  assert.equal(opportunityBoothPrice(item).value,"$30.00 / day");
+  assert.equal(opportunityBoothPrice(item).value,"$30 / day");
 });
 test("confirmed calendar deadlines display and filter without fabricating a timestamp",()=>{
   const item={...base,field_facts:{deadline:{status:"date_only",date:"2026-11-27",summary:"No cutoff time published."}}};
@@ -76,9 +76,9 @@ test("a dated festival can explicitly accept applications year-round",()=>{
 });
 test("published application prices replace missing main-field prices without inventing a universal tier",()=>{
   const item={...base,field_facts:{pricing_options:[option("Retail vendor",350,"event"),option("Food truck",800,"event"),option("Refundable deposit",200,"event","addon")]}};
-  assert.equal(opportunityBoothPrice(item).value,"$350.00–$800.00 / event");
+  assert.equal(opportunityBoothPrice(item).value,"$350–$800");
   assert.equal(comparableBoothFee(item),350);
-  assert.equal(opportunityBoothPrice({...base,field_facts:{pricing:{status:"unconfirmed",summary:"Application requires Google sign-in."}}}).value,"Price not yet verified");
+  assert.equal(opportunityBoothPrice({...base,field_facts:{pricing:{status:"unconfirmed",summary:"Application requires Google sign-in."}}}).value,"Not verified");
   assert.equal(opportunityBoothPrice({...base,field_facts:{pricing:{status:"unconfirmed",summary:"Published booth pricing. Full costs and eligibility are available with a free account."}}}).note,"Current application costs have not yet been verified.");
 });
 test("new category facts never override an explicit exclusion",()=>{
@@ -115,4 +115,15 @@ test("search uses fresh exact product words without making a broad food label a 
   assert.equal(filterOpportunities([item],filters,null,now).length,1);
   assert.equal(filterOpportunities([item],{...filters,search:"beverages"},null,now).length,0);
   assert.equal(filterOpportunities([item],filters,null,now+8*86400000).length,0);
+});
+
+test("reviewed booth-size notes produce compact ranges without application charges",()=>{
+  const item={...base,booth_fee:45,application_fee:10,fee_notes:"Table $45; 8×8 $100; 10×10 $150; 10×10 corner $200; 16×8 mega corner $225. Nonrefundable $10 application fee charged once annually. Apply separately for each date."};
+  assert.equal(opportunityBoothPrice(item).value,"$45–$225");
+  assert.equal(opportunityBoothPrice(item).label,"Booth / table fees");
+  assert.equal(applicationFeePresentation(item).value,"$10");
+  assert.match(applicationFeePresentation(item).note,/once per year/);
+  assert.equal(opportunityBoothPrice({...base,booth_fee:0}).value,"Free");
+  assert.equal(opportunityBoothPrice({...base,booth_fee:45,fee_notes:"Booth pricing starts at $45."}).value,"From $45");
+  assert.equal(opportunityBoothPrice({...base,booth_fee:75,fee_notes:"$75 table. $100 optional reservation fee."}).value,"$75");
 });

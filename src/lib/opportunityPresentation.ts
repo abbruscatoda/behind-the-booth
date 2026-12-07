@@ -96,24 +96,28 @@ export function opportunityBoothPrice(item: {booth_fee: number | null; fee_notes
   const plans=publishedPriceOptions(item,"booth");
   if (plans.length) {
     const daily=plans.filter(plan=>plan.unit === "day"),season=plans.filter(plan=>plan.unit === "season");
-    const comparable=daily.length ? daily : plans;
+    const event=plans.filter(plan=>plan.unit==="event"),program=plans.filter(plan=>plan.unit==="program");
+    const comparable=daily.length ? daily : event.length ? event : season.length ? season : program;
     const values=comparable.map(plan=>plan.amount),min=Math.min(...values),max=Math.max(...values);
-    const unit=comparable.every(plan=>plan.unit === "day") ? " / day" : comparable.every(plan=>plan.unit === "event") ? " / event" : "";
-    return {label:season.length && daily.length ? `${daily.every(plan=>/guest/i.test(plan.label)) ? "Guest-day" : "Daily"} / season options` : "Published booth options",value:`${min === max ? moneyAmount(min) : `${moneyAmount(min)}–${moneyAmount(max)}`}${unit}`,
-      note:season.length>2 ? "Season plans also available. See full details." : season.length ? season.map(plan=>`${plan.label}: ${moneyAmount(plan.amount)} (${plan.conditions.replace(/; artisans are not eligible for this plan/,"")})`).join(" · ") : plans.length>1 ? "Prices depend on the option and eligibility. See full details." : comparable[0].conditions};
+    const unit=comparable.every(plan=>plan.unit === "day") ? " / day" : comparable.every(plan=>plan.unit === "season") ? " / season" : comparable.every(plan=>plan.unit === "program") ? " / program" : "";
+    const otherUnits=plans.some(plan=>plan.unit!==comparable[0].unit);
+    const partial=item.field_facts?.application_access==="partial" && plans.length===1;
+    const amount=min===max ? min===0 ? "Free" : moneyAmount(min) : `${moneyAmount(min)}–${moneyAmount(max)}`;
+    return {label:otherUnits ? "Booth fee options" : "Booth / table fees",value:`${partial && min>0 ? "From " : ""}${amount}${unit}`,
+      note:otherUnits && !season.length ? "Other pricing units available. See full details." : season.length>2 ? "Season plans also available. See full details." : season.length ? season.map(plan=>`${plan.label}: ${moneyAmount(plan.amount)} (${plan.conditions.replace(/; artisans are not eligible for this plan/,"")})`).join(" · ") : plans.length>1 ? "Prices depend on the option and eligibility. See full details." : comparable[0].conditions};
   }
   if (item.booth_fee === null && item.field_facts?.pricing?.status === "varies_by_event") return {label:"Participation pricing",value:"Varies by event",note:item.field_facts.pricing.summary};
-  if (item.booth_fee === null && item.field_facts?.pricing?.status === "unconfirmed") return {label:"Booth / table fee",value:"Price not yet verified",note:"Current application costs have not yet been verified."};
+  if (item.booth_fee === null && item.field_facts?.pricing?.status === "unconfirmed") return {label:"Booth / table fee",value:"Not verified",note:"Current application costs have not yet been verified."};
   // A documented seasonal price must never appear as one universal year-round fee.
   if (item.booth_fee !== null && /displayed (?:booth price|\$[\d.]+) is the winter rate/i.test(item.fee_notes)) {
     const summer = /\$([\d,]+(?:\.\d{1,2})?) per (?:stall|market day).*?summer market day/i.exec(item.fee_notes)
       ?? /\$([\d,]+(?:\.\d{1,2})?) per market day in summer/i.exec(item.fee_notes);
-    const money = (v: number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v);
+    const money = moneyAmount;
     return {label:"Winter booth / day",value:money(Number(item.booth_fee)),
       note: summer ? "Summer booth / day: "+money(Number(summer[1].replaceAll(",",""))) : "Seasonal rates vary; see full details."};
   }
   const options = /Table options: half table \$([\d,]+(?:\.\d{1,2})?); full table \$([\d,]+(?:\.\d{1,2})?)\./i.exec(item.fee_notes);
-  const money = (value: number) => new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(value);
+  const money = moneyAmount;
   if (options) {
     const half = Number(options[1].replaceAll(",", "")), full = Number(options[2].replaceAll(",", ""));
     if (Number.isFinite(half) && Number.isFinite(full) && half > 0 && full >= half && item.booth_fee !== null && Number(item.booth_fee) === half) {
@@ -127,8 +131,10 @@ export function opportunityBoothPrice(item: {booth_fee: number | null; fee_notes
     ? "10 × 10 booth · per event"
     : item.schedule_type === "rolling_market" && /(?:per[- ]event|each market|per market date)/i.test(item.fee_notes)
     ? "Booth fee per event"
-    : /event-specific booth fee/i.test(item.fee_notes) ? "Event booth fee" : "Standard booth / table";
-  return {label,value:item.booth_fee === null ? "Confirm with organizer" : money(Number(item.booth_fee)),note:""};
+    : /event-specific booth fee/i.test(item.fee_notes) ? "Event booth fee" : "Booth / table fees";
+  const explicitMinimum=/\b(?:starts? at|starting at|from|minimum (?:booth|table|space) (?:fee|price))\s*\$([\d,]+(?:\.\d{1,2})?)/i.exec(item.fee_notes);
+  const from=explicitMinimum && Number(explicitMinimum[1].replaceAll(",",""))===Number(item.booth_fee);
+  return {label,value:item.booth_fee === null ? /\b(?:booth|table|space) (?:fees?|pricing|costs?) (?:vary|varies)/i.test(item.fee_notes) ? "Varies" : "Not disclosed" : Number(item.booth_fee)===0 ? "Free" : `${from?"From ":""}${money(Number(item.booth_fee))}`,note:""};
 }
 
 // Turn prose into readable bullets without guessing, truncating, or splitting
