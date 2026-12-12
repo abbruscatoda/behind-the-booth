@@ -42,6 +42,10 @@ MAX_FORMS_PER_CALENDAR=6
 MAX_INDEXES_PER_CALENDAR=3
 MAX_CALENDAR_FORMS=80
 MAX_CALENDAR_INDEX_PAGES=18
+VENDOR_CALL_LINK=re.compile(
+ r'\b(?:vendor(?:s|ing)? (?:applications?|registration|intake|wanted|sign.ups?|interest)'
+ r'|call for (?:vendors|makers|artists)|(?:apply|register) (?:to be|as) (?:a )?(?:vendor|maker|artist)'
+ r'|become a vendor)\b',re.I)
 
 def same_organizer_host(url,calendar):
  a=urlparse(url);b=urlparse(calendar)
@@ -49,23 +53,22 @@ def same_organizer_host(url,calendar):
    a.path not in ('/','') and a.path!=b.path and not a.query and
    not a.path.lower().endswith(('.pdf','.jpg','.png','.css','.js')))
 
-def calendar_event_pages(doc,base):
+def calendar_event_pages(doc,base,vendor_links=None):
  """Follow only event-oriented internal links or explicit Eventeny events."""
  result=set()
  for node in doc.root.walk():
   if node.tag!='a' or not node.attrs.get('href'):continue
   url=urljoin(base,node.attrs['href'])
   event=canonical_event(url)
-  if event:
-   result.add(event)
-   continue
   p=urlparse(url)
   label=node.text().lower()
-  if p.hostname=='www.eventbrite.com' and same_organizer_host(url,base) and p.path.startswith('/e/'):
-   result.add(url);continue
-  if same_organizer_host(url,base) and any(tag in p.path.lower() for tag in
-      ('/events/','/event-details/','/calendar/','/markets/','/market/','/event/','/upcoming/','/news/')) or (same_organizer_host(url,base) and any(tag in label for tag in ('market','festival','craft fair','vendor'))):
-   result.add(url)
+  if event or (same_organizer_host(url,base) and (
+      (p.hostname=='www.eventbrite.com' and p.path.startswith('/e/'))
+      or any(tag in p.path.lower() for tag in ('/events/','/event-details/','/calendar/','/markets/','/market/','/event/','/upcoming/','/news/'))
+      or any(tag in label for tag in ('market','festival','craft fair','vendor')))):
+   result.add(event or url)
+   if vendor_links is not None and VENDOR_CALL_LINK.search(label):
+    vendor_links.add(event or url)
  return result
 
 def calendar_index_pages(doc,base):
@@ -146,15 +149,19 @@ def discover_calendars(fetcher,now=None):
    # Root-level applications may cover an explicitly identified date, but
    # the subsequent verifier must prove that exact date in the actual form.
    organizer_forms=calendar_form_links(root_doc,root)
-   event_urls=set(calendar_event_pages(cal,calendar))
+   vendor_links=set()
+   event_urls=calendar_event_pages(cal,calendar,vendor_links)
    # A current organizer index may lead to individual dated market pages.
    for index_url in rotate(sorted(calendar_index_pages(cal,calendar)),now,MAX_INDEXES_PER_CALENDAR):
     try:
      index_doc,_=fetcher.get(index_url)
      indexes_inspected+=1
-     event_urls.update(calendar_event_pages(index_doc,index_url))
+     event_urls.update(calendar_event_pages(index_doc,index_url,vendor_links))
     except Exception:continue
-   selected=rotate(sorted(event_urls),now,MAX_EVENTS_PER_CALENDAR)
+   # Reserve half the existing budget for organizers' explicit vendor calls.
+   # Rotate all remaining pages so blank captions and ordinary event links still get checked.
+   priority=rotate(sorted(vendor_links),now,MAX_EVENTS_PER_CALENDAR//2)
+   selected=priority+rotate(sorted(event_urls-set(priority)),now,MAX_EVENTS_PER_CALENDAR-len(priority))
    deferred+=max(0,len(event_urls)-len(selected))
    local_forms=0
    for event_url in selected:

@@ -228,6 +228,18 @@ class RegionalTests(unittest.TestCase):
   self.assertTrue(any(l['source_url']==roots[0] for l in hints))
   self.assertLessEqual(stats['calendar_event_pages_inspected'],16)
   self.assertGreater(stats['calendar_events_deferred'],0)
+ def test_calendar_budget_prioritizes_explicit_vendor_calls_and_keeps_browsing_other_events(self):
+  url='https://popupraleigh.com/home/'
+  events=[url+f'market-{i:02}' for i in range(20)]
+  vendor_event=next(event for event in events if event not in regional.rotate(events,NOW,calendar.MAX_EVENTS_PER_CALENDAR))
+  pages={event:'<h1>Holiday Market</h1>' for event in events}
+  pages[ROOT]=''
+  pages[url]=''.join(f'<a href="{event}">{"Call for vendors" if event==vendor_event else "Holiday Market"}</a>' for event in events)
+  pages[vendor_event]+=f'<a href="{FORM}">Vendor application</a>'
+  with patch.object(calendar,'CALENDARS',[('Pop-Up Raleigh',ROOT,url)]):
+   _,forms,stats=calendar.discover_calendars(Pages(pages),NOW)
+  self.assertEqual([(lead['source_url'],lead['target_url']) for lead in forms],[(vendor_event,FORM)])
+  self.assertEqual(stats['calendar_event_pages_inspected'],calendar.MAX_EVENTS_PER_CALENDAR)
  def test_waitlist_form_is_collected_without_guessing_open(self):
   rootdoc='<a href="'+FORM+'">December 19th WAITING LIST</a>'
   fetch=Pages({ROOT:rootdoc,FORM:'<h1>Sign in required</h1>'})

@@ -19,6 +19,7 @@ type Discovery = {
   discovery_verified_public_forms?: number;
   discovery_unconfirmed_leads: number;
   optional_source_failures?: string[];
+  rejected_organizers?: string[];
   regional_search?: RegionalSearch;
   calendar?: {
     calendar_sources: number;
@@ -88,6 +89,7 @@ export default function OpportunityWorkerStatus({
   const discovery = summary?.discovery;
   const regional = discovery?.regional_search;
   const sourceFailures = discovery?.optional_source_failures ?? [];
+  const rejectedOrganizers = discovery?.rejected_organizers ?? [];
   const runTime = run?.finished_at ?? run?.started_at;
   const runLabel = !run ? "No runs recorded" : !run.finished_at ? "Last run started" : summary?.failed ? "Last run ended with errors" : "Last run finished";
   const start = run ? Date.parse(run.started_at) : NaN;
@@ -105,6 +107,9 @@ export default function OpportunityWorkerStatus({
   }
   if (sourceFailures.length) {
     coverageNotes.push(`${sourceFailures.length} organizer ${sourceFailures.length === 1 ? "source was" : "sources were"} unavailable.`);
+  }
+  if (rejectedOrganizers.length) {
+    coverageNotes.push(`${rejectedOrganizers.length} organizer ${rejectedOrganizers.length === 1 ? "source was" : "sources were"} rejected. Other sources were processed.`);
   }
 
   return (
@@ -180,6 +185,12 @@ export default function OpportunityWorkerStatus({
               <div>
                 <h3 className="font-semibold">Unavailable sources</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5">{sourceFailures.map(source => <li key={source}>{source}</li>)}</ul>
+              </div>
+            )}
+            {rejectedOrganizers.length > 0 && (
+              <div>
+                <h3 className="font-semibold">Rejected sources</h3>
+                <ul className="mt-1 list-disc space-y-1 pl-5">{rejectedOrganizers.map((organizer, index) => <li key={index}>{organizer}</li>)}</ul>
               </div>
             )}
             {!!regional?.unapproved_sources?.length && (

@@ -15,6 +15,7 @@ on:
       - 'scripts/opportunity-research/market_catalog.py'
       - 'scripts/test_independent_market_publication.mjs'
       - 'supabase/migrations/*independent_market_discovery.sql'
+      - 'supabase/migrations/*resilient_triangle_discovery_registry.sql'
       - '.github/workflows/discovery-sources.yml'
   workflow_dispatch:
     inputs:

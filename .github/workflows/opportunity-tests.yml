@@ -3,11 +3,15 @@ on:
   pull_request:
     paths:
       - 'scripts/opportunity-research/**'
+      - 'scripts/test_independent_market_publication.mjs'
+      - 'supabase/migrations/*resilient_triangle_discovery_registry.sql'
       - '.github/workflows/opportunity-tests.yml'
       - '.github/workflows/opportunity-research.yml'
   push:
     paths:
       - 'scripts/opportunity-research/**'
+      - 'scripts/test_independent_market_publication.mjs'
+      - 'supabase/migrations/*resilient_triangle_discovery_registry.sql'
       - '.github/workflows/opportunity-tests.yml'
       - '.github/workflows/opportunity-research.yml'
 permissions:
@@ -22,3 +26,10 @@ jobs:
           persist-credentials: false
       - name: Run deterministic worker tests
         run: python3 -m unittest discover -s scripts/opportunity-research -p 'test_*.py' -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check the actual worker source list against database rules
+        run: node --test scripts/test_independent_market_publication.mjs

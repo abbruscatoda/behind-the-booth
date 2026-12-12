@@ -49,12 +49,25 @@ def register_discovery_sources(db,leads):
  approved=[{'organizer':name,'city':city,'source_url':url} for name,city,url in SOURCES]
  result=db.rpc('btb_research_record_discovery_leads_v2',{'p_leads':leads,'p_sources':approved})
  if isinstance(result,dict) and result.get('paused'):return result
- if not isinstance(result,dict) or result.get('failed') or result.get('approved_sources')!=len(approved):
+ positions=result.get('rejected_source_positions',[]) if isinstance(result,dict) else []
+ accepted=result.get('accepted_sources',result.get('approved_sources')) if isinstance(result,dict) else None
+ rejected=[]
+ if (not isinstance(result,dict) or result.get('failed')
+     or not isinstance(positions,list)
+     or any(type(i) is not int or not 1<=i<=len(approved) for i in positions)
+     or len(set(positions))!=len(positions)
+     or type(accepted) is not int or accepted<1 or accepted+len(positions)!=len(approved)):
   stage=result.get('stage','unknown') if isinstance(result,dict) else 'unknown'
   code=result.get('sqlstate','unknown') if isinstance(result,dict) else 'unknown'
   stage=stage if isinstance(stage,str) and re.fullmatch(r'[a-z_]{1,40}',stage) else 'unknown'
   code=code if isinstance(code,str) and re.fullmatch(r'[A-Z0-9]{5}',code) else 'unknown'
   raise RuntimeError(f'Discovery ingestion did not confirm the reviewed source registry (stage {stage}, code {code}).')
+ for position in positions:
+  rejected.append(approved[position-1]['organizer'])
+ if rejected:
+  print(f'::warning::{len(rejected)} reviewed discovery source(s) rejected. Valid sources and their leads were saved.')
+  print(json.dumps({'action':'discovery_sources_rejected','organizers':rejected},ensure_ascii=False))
+  result['rejected_organizers']=rejected
  return result
 
 def existing_result(item,found,fetcher,now):
@@ -340,8 +353,8 @@ def run(dry_run=False, *, recheck_only=False):
      print(json.dumps({'action':'proposed_discovery_lead','title':lead['title'],
        'source':lead['source_url'],'target':lead['target_url']}))
    elif leads or any(c.get('policy') in ('triangle-form-auto-v1','triangle-form-calendar-v2') for c in incoming):
-    # Registry and lead batches are now synchronized atomically: the SQL
-    # publisher can recognize newly curated Triangle sources immediately.
+    # The registry and accepted leads commit together, so the SQL publisher
+    # can recognize newly curated Triangle sources immediately.
     try:
      saved=register_discovery_sources(db,leads)
     except RuntimeError as error:
@@ -354,6 +367,9 @@ def run(dry_run=False, *, recheck_only=False):
      counts['discovery_leads_seen']=saved.get('saved',0)
      counts['discovery_leads_skipped']=saved.get('skipped',0)
      counts['lead_cardinality_conflicts']=saved.get('cardinality_conflicts',0)
+     if saved.get('rejected_organizers'):
+      discovery_stats['rejected_organizers']=saved['rejected_organizers']
+      counts['discovery_sources_rejected']=len(saved['rejected_organizers'])
      # Separate HTTP RPC = separate committed transaction. Never reconcile
      # freshly inserted lead rows within the same bulk upsert command.
      try:

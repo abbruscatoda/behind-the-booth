@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
@@ -18,8 +19,11 @@ test('independent market publication preserves authorization, evidence, and manu
  CREATE TABLE btb_private.triangle_discovery_leads(target_url text UNIQUE,source_url text,title text,organizer text,city text,notes text,review_state text,published_opportunity_id uuid,resolved_at timestamptz,research_reason text,last_seen timestamptz);
  `);
  const root=new URL('../supabase/migrations/',import.meta.url);
- const migration=(await readdir(root)).find(path=>path.endsWith('_independent_market_discovery.sql'));
- try{await db.exec(await readFile(new URL(migration,root),'utf8'));}catch(error){delete error.query;throw error;}
+ const migrations=await readdir(root);
+ for(const name of ['independent_market_discovery','resilient_triangle_discovery_registry']){
+  const migration=migrations.find(path=>path.endsWith(`_${name}.sql`));
+  try{await db.exec(await readFile(new URL(migration,root),'utf8'));}catch(error){delete error.query;throw error;}
+ }
  const now=(await db.query('select now()::text as stamp')).rows[0].stamp;
  const day=(await db.query("select ((now() at time zone 'America/New_York')::date+12)::text as day")).rows[0].day;
  const c={market_slug:'grl-market-at-waverly-place',market_name:'GRL Market at Waverly Place',organizer:'GRL Market',city:'Cary',state:'NC',title:'GRL Market at Waverly Place',venue:'Waverly Place, 302 Colonades Way, Cary, NC',starts_on:day,ends_on:day,schedule_type:'dated_event',source_url:'https://grlmarket.com/',application_url:'https://forms.monday.com/forms/'+'a'.repeat(32)+'?r=use1',deadline:null,booth_fee:85,application_fee:null,deposit:null,categories:['Handmade Crafts'],availability:'open',eligibility:'Bring your own 10 x 10 tent, table and equipment. Product approval and category capacity remain subject to organizer selection.',fee_notes:'Standard vendor fee is $85 for one outdoor 10 x 10 tent. Fees are non-refundable and due within three days of approval.',research_notes:'Current official calendar year and exact venue date were corroborated with the public WorkForm questions, category choices and welcome-page fee.'};
@@ -62,10 +66,50 @@ test('independent market publication preserves authorization, evidence, and manu
   assert.equal(row.availability,'closed');assert.equal(Number(row.booth_fee),90);assert.deepEqual(row.categories,['Handmade Crafts']);
   assert.equal((await publish({...closed,candidate:{...closed.candidate,application_url:'https://forms.monday.com/forms/'+'d'.repeat(32)}})).action,'skipped');
  });
- await t.test('reviewed .co venues synchronize without weakening source identity checks',async()=>{
-  const sources=[{source_url:'https://www.unhingedcoffee.co/',organizer:'Unhinged Coffee & Co.',city:'Knightdale'}];
-  const synced=await value('select public.btb_research_record_discovery_leads_v2($1,$2) as result',[[],sources]);assert.equal(synced.approved_sources,1);
-  await assert.rejects(value('select public.btb_research_record_discovery_leads_v2($1,$2)',[[],[{...sources[0],source_url:'https://127.0.0.1/private'}]]),/Invalid code-defined official source/);
+ const sync=(leads,sources)=>value('select public.btb_research_record_discovery_leads_v2($1,$2) as result',[leads,sources]);
+ const registryRows=async()=> (await db.query('select source_url,active from btb_private.triangle_research_sources order by source_url')).rows;
+ const workerSources=JSON.parse(execFileSync('python3',['-B','-c',`
+import json
+from run import register_discovery_sources
+
+class Capture:
+    def rpc(self, name, body):
+        sources = body['p_sources']
+        print(json.dumps(sources))
+        return {'approved_sources': len(sources)}
+
+register_discovery_sources(Capture(), [])
+ `],{cwd:new URL('./opportunity-research/',import.meta.url),encoding:'utf8'}));
+ const linktree=workerSources.find(source=>source.source_url==='https://linktr.ee/hummingbirdmarketnc');
+ const venue=workerSources.find(source=>source.source_url==='https://www.unhingedcoffee.co/');
+ const lead={...linktree,target_url:'https://forms.gle/ExampleVendorApplication',title:'Hummingbird vendor application'};
+ await t.test('the complete worker registry and the exact Hummingbird Linktree can save a lead',async()=>{
+  assert.ok(linktree);
+  const synced=await sync([lead],workerSources);
+  assert.equal(synced.approved_sources,workerSources.length);
+  assert.equal(synced.accepted_sources,workerSources.length);
+  assert.deepEqual(synced.rejected_source_positions,[]);
+  assert.equal(synced.saved,1);
+ });
+ await t.test('invalid sources are reported without losing valid leads or retiring the previous registry',async()=>{
+  const invalid=[{...linktree,source_url:'https://linktr.ee/another-organizer'},
+   {...linktree,city:'Durham'},{...venue,source_url:'https://127.0.0.1/private'}];
+  const before=await registryRows();
+  const validLead={...venue,target_url:'https://forms.gle/ValidVenueApplication',title:'Venue vendor application'};
+  const staleLead={...linktree,target_url:'https://forms.gle/StaleSourceApplication',title:'Lead from a rejected source'};
+  const synced=await sync([staleLead,validLead],[...invalid,venue]);
+  assert.deepEqual(synced.rejected_source_positions,[1,2,3]);
+  assert.equal(synced.accepted_sources,1);
+  assert.equal(synced.saved,1);
+  assert.equal(synced.skipped,1);
+  assert.deepEqual(await registryRows(),before);
+  const saved=(await db.query('select target_url from btb_private.triangle_discovery_leads')).rows;
+  assert.deepEqual(new Set(saved.map(r=>r.target_url)),new Set([lead.target_url,validLead.target_url]));
+  await assert.rejects(sync([],invalid),/Invalid code-defined official source/);
+  assert.deepEqual(await registryRows(),before);
+  const clean=await sync([],[venue]);
+  assert.equal(clean.approved_sources,1);
+  assert.deepEqual((await registryRows()).filter(r=>r.active).map(r=>r.source_url),[venue.source_url]);
  });
  await db.close();
 });

@@ -35,6 +35,17 @@ class SourceRegistryTests(unittest.TestCase):
   with self.assertRaisesRegex(RuntimeError,'did not confirm'):
    worker.register_discovery_sources(DB(),[])
 
+ def test_partial_registry_sync_reports_the_rejected_organizer(self):
+  class DB:
+   def rpc(self,name,body):
+    return {'accepted_sources':len(body['p_sources'])-1,'rejected_source_positions':[2],
+            'approved_sources':len(body['p_sources']),'saved':3}
+  with contextlib.redirect_stdout(io.StringIO()) as logs:
+   result=worker.register_discovery_sources(DB(),[])
+  self.assertEqual(result['saved'],3)
+  self.assertEqual(result['rejected_organizers'],[discovery.SOURCES[1][0]])
+  self.assertIn('::warning::',logs.getvalue())
+
  def test_push_sync_only_updates_registries(self):
   calls=[]
   class DB:
