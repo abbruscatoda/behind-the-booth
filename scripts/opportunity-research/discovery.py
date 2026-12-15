@@ -6,13 +6,14 @@ unpublished drafts. Other organizer application links become private admin leads
 Standard library only; the search feed is optional and may be unavailable.
 """
 from __future__ import annotations
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from html import unescape
 from urllib.parse import urlencode, urlparse, urljoin
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 import ipaddress
 import re
 import xml.etree.ElementTree as ET
+from zoneinfo import ZoneInfo
 
 from verifier import (Uncertain, canonical_event, canonical_application,
                       validate_event, verify, norm, source_error, CITIES)
@@ -93,6 +94,14 @@ MAX_EVENTS = 65
 MAX_APPLICATIONS = 50
 MAX_NEW_DRAFTS = 24
 MAX_LEADS = 80
+
+# Organizer-hosted event pages found in manual research. Dates retire search
+# links only. The event, vendor form and current intake are always read live.
+REVIEWED_EVENTENY_EVENTS = (
+ (date(2027, 1, 17), 'https://www.eventeny.com/events/anime-market-jan-2027-28891/'),
+ (date(2027, 4, 10), 'https://www.eventeny.com/events/mebane-spring-vendor-market-36673/'),
+ (date(2027, 4, 25), 'https://www.eventeny.com/events/carolina-fear-fest-2027-33105/'),
+)
 
 class NoSearchRedirect(HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):
@@ -273,6 +282,8 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
  """
  now=now or datetime.now(timezone.utc)
  known=known or set()
+ today=now.astimezone(ZoneInfo('America/New_York')).date()
+ reviewed_events=[url for last_day,url in REVIEWED_EVENTENY_EVENTS if include_search and last_day>=today][:MAX_EVENTS]
  events=set()
  apps=set()
  raw_leads={}
@@ -356,7 +367,8 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
    continue
  staged={}
  from regional_search import rotate
- for event in rotate(sorted(events),now,MAX_EVENTS):
+ remaining_events=rotate(sorted(events.difference(reviewed_events)),now,MAX_EVENTS-len(reviewed_events))
+ for event in reviewed_events+remaining_events:
   if len(staged)>=MAX_NEW_DRAFTS:break
   try:
    doc,_=fetcher.get(event)
@@ -417,7 +429,7 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
  known_apps={url for url,_ in known if url}
  leads=rotate([lead for lead in raw_leads.values() if lead['target_url'] not in known_apps],now,MAX_LEADS)
  stats={'discovery_sources':len(SOURCES),'optional_source_failures':failures[:10],
-        'discovery_event_urls':len(events),'discovery_vendor_application_urls':len(apps),
+        'discovery_event_urls':len(events.union(reviewed_events)),'discovery_vendor_application_urls':len(apps),
         'discovery_followed_organizer_pages':len(followed),
         'discovery_verified_candidates':len(staged),
         'discovery_verified_public_forms':verified_forms,'discovery_unconfirmed_leads':len(leads),

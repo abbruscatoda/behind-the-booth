@@ -3,7 +3,7 @@ import unittest
 import io
 import contextlib
 import run as worker
-from datetime import datetime,timezone
+from datetime import date,datetime,timezone
 from unittest.mock import patch
 import discovery
 import verifier
@@ -45,6 +45,20 @@ class DiscoveryTests(unittest.TestCase):
   self.assertIsNone(candidates[0]['candidate']['market_slug'])
   self.assertEqual(candidates[0]['candidate']['organizer'],'Geek and Grub Market')
   self.assertEqual(stats['discovery_verified_candidates'],1)
+
+ def test_reviewed_event_pages_work_when_public_search_finds_nothing(self):
+  for missing_link in (False,True):
+   with self.subTest(missing_link=missing_link):
+    pages=Pages(missing_app_link=missing_link)
+    expired='https://www.eventeny.com/events/previous-market-2222/'
+    reviewed=[(date(2026,11,14),expired),(date(2026,11,29),SOURCE)]
+    with patch.object(discovery,'SOURCES',[]),patch.object(discovery,'REVIEWED_EVENTENY_EVENTS',reviewed),\
+         patch.object(discovery,'search_urls',return_value=set()),\
+         patch('regional_search.discover_regional',return_value=([],set(),{})):
+     candidates,_,stats=discovery.discover_triangle(pages,NOW,include_calendars=False)
+    self.assertEqual(stats['discovery_event_urls'],1)
+    self.assertNotIn(expired,pages.calls)
+    self.assertEqual([c['candidate']['application_url'] for c in candidates],[] if missing_link else [APP])
 
  def test_real_worker_uses_guarded_autopublisher_for_new_verified_event(self):
   pages=Pages()
