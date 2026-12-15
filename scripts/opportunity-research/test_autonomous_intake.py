@@ -9,6 +9,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 import community_discovery as community
+from ccs_discovery import APPLICATION as CCS_APP, CALENDAR as CCS_CALENDAR, live_ccs_calls
 from community_intake import PIMENTO, SPRING_HAVEN, live_venue_calls
 from community_recheck import ccs_choice, form_receipts, recheck_community_call
 from discovery import reviewed_event_urls
@@ -139,6 +140,37 @@ class AutonomousIntakeTests(TestCase):
         }):
             with self.assertRaises(Uncertain):
                 verify_hub(item,WithBlockedForm({**pages,**replacement}),NOW)
+
+    def test_ccs_discovery_pairs_the_live_form_with_paged_current_calendar(self):
+        upcoming='https://ccs-raleigh.com/events/local-card-show/'
+        different='https://ccs-raleigh.com/events/another-card-show/'
+        next_page=CCS_CALENDAR+'list/page/2/'
+        def detail(title, starts, ends):
+            return (f'<h1 class="tribe-events-single-event-title">{title}</h1>'
+                    f'<abbr class="dtstart" title="{starts}"></abbr><abbr class="dtend" title="{ends}"></abbr>'
+                    f'<p>3801 Sumner Blvd, Raleigh, NC.</p><a href="{CCS_APP}">Vendor application</a>')
+        def choice(label):
+            return f'<div role="checkbox" data-answer-value="{label}"></div>'
+        ready=('Raleigh Vendor Participation Form<h1>What event would you like to sign up for?</h1>'
+               +choice('Local Card Show - 1/9 - 1/10 ($100/table for 2 days) (Sports Card Vendors ONLY)')
+               +choice('Another Card Show - 1/15 - 1/16 ($75/table for 2 days)')
+               +'<div role="button">Submit</div>')
+        class LivePages(Pages):
+            def get_rendered_form(self, url):
+                return Document(ready), 'b' * 64
+        pages=LivePages({
+            CCS_APP:ready.replace('role="checkbox"', 'role="checkbox" aria-disabled="true"'),
+            CCS_CALENDAR:f'<a href="{next_page}">Next events</a>',
+            next_page:f'<a href="{upcoming}">Local show</a><a href="{different}">Another show</a>',
+            upcoming:detail('Local Card Show','2027-01-09','2027-01-10'),
+            different:detail('Another Card Show','2027-01-13','2027-01-14'),
+        })
+        results, issues=live_ccs_calls(pages,NOW)
+        self.assertEqual(len(results),1)
+        saved=results[0]['candidate']
+        self.assertEqual((saved['starts_on'],saved['booth_fee']),('2027-01-09',100))
+        self.assertIn('Sports Card Vendors ONLY',saved['eligibility'])
+        self.assertEqual([entry['url'] for entry in issues],[different])
 
     def test_zapp_refreshes_the_exact_show_and_never_uses_a_different_application(self):
         url='https://www.zapplication.org/event-info.php?ID=15072'

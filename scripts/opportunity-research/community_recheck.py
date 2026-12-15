@@ -90,6 +90,9 @@ def form_receipts(proposal, source, doc, application, fetcher, now):
         if table_fee:
             proposal['booth_fee'] = float(table_fee[1].replace(',', ''))
             proposal['fee_notes'] = choice
+        restriction = re.search(r'\(([^()]{2,100}\bonly)\)', choice, re.I)
+        if restriction:
+            proposal['eligibility'] = restriction[1] + '. Organizer selection is required.'
     elif not read['closed'] and not (
             norm(proposal['title']) in norm(form_text)
             and date_attested(proposal['starts_on'], form_text) and date_attested(proposal['ends_on'], form_text)):

@@ -24,6 +24,8 @@ def resolve_shortcut(shortcut,fetcher):
  """Inspect the terminal redirect even when Google returns 401 to a bot."""
  if not valid_url(shortcut) or (urlparse(shortcut).hostname!='forms.gle' and shortcut!='https://tinyurl.com/GuestVendorFormRaleigh'):return None
  if getattr(fetcher,'requests',0)>=getattr(fetcher,'limit',100000)-RESERVE_REQUESTS:return None
+ cache=getattr(fetcher,'form_shortcuts',None)
+ if cache is not None and shortcut in cache:return cache[shortcut]
  # Use the same redirect-restricted opener as the regular fetcher.
  fetcher.requests+=1
  try:
@@ -33,10 +35,12 @@ def resolve_shortcut(shortcut,fetcher):
    timeout=15) as response:
    final=response.geturl()
  except HTTPError as error:
-  if error.code not in (401,403):return None
-  final=error.geturl()
- except (OSError,ValueError):return None
- return google_form_identity(final)
+  final=error.geturl() if error.code in (401,403) else None
+ except (OSError,ValueError):
+  final=None
+ identity=google_form_identity(final)
+ if cache is not None:cache[shortcut]=identity
+ return identity
 
 def reconcile_shortcuts(leads,fetcher,approved_sources):
  """Return exact source, shortcut and canonical-form receipts for the DB gate."""

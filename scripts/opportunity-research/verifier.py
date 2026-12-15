@@ -90,7 +90,7 @@ def valid_url(url):
  if p.hostname=='athenatriangle.org' and (p.path.rstrip('/') not in {'/2027-athena-leadership-conference','/2027-athena-leadership-conference-vendor-application'} or p.query):return False
  if p.hostname=='www.paperandstarsstudio.com' and (p.path.rstrip('/') not in {'/apply','/rsvp'} or p.query):return False
  if p.hostname=='www.houseofblossomandbone.com' and (p.path.rstrip('/') not in {'/ncfaeriefestival','/vendors','/vendoragreement'} or p.query):return False
- if p.hostname=='ccs-raleigh.com' and (not re.fullmatch(r'/events/(?:[a-z0-9-]+/?)?',p.path) or p.query):return False
+ if p.hostname=='ccs-raleigh.com' and (not re.fullmatch(r'/events/(?:(?:[a-z0-9-]+|list/page/[23])/?)?',p.path) or p.query):return False
  if p.hostname=='linktr.ee' and (p.path.rstrip('/') not in {'/Grlmarket','/oakandinknc','/frontpaigemedia','/brightsidebooksandwine','/hummingbirdmarketnc'} or p.query):return False
  if p.hostname=='forms.monday.com' and (not re.fullmatch(r'/forms/[a-f0-9]{32}',p.path) or p.query not in ('','r=use1')):return False
  if p.hostname=='downtownraleigh.org' and (p.path.rstrip('/')!='/do/fairy-lights-bazaar' or p.query):return False
@@ -163,6 +163,7 @@ class Fetcher:
   self.browser_enabled=os.environ.get('BTB_BROWSER_FALLBACK')=='1'
   self.browser_attempts=0;self.browser_successes=0;self.browser_failures={}
   self.rendered_forms={}
+  self.form_shortcuts={}
   self.browser_max_attempts=6
  def _browser_form(self,url):
   from browser_forms import public_google_form,render_public_form,BrowserUnavailable

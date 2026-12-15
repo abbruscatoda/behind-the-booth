@@ -136,5 +136,38 @@ test('community calls preserve evidence, membership, expiry and moderation bound
   const next=(await db.query('select (current_date+15)::text as v')).rows[0].v;
   assert.equal((await publish({...result,candidate:{...c,starts_on:next,ends_on:next,availability:'closed'}})).action,'skipped');
  });
+ await t.test('an exact CCS calendar correction keeps the original opportunity and guards manual holds',async()=>{
+  const patch=(await readdir(dir)).find(p=>p.endsWith('_reconcile_ccs_calendar_dates.sql'));
+  const migration=await readFile(new URL(patch,dir),'utf8');
+  await db.exec(migration);
+  await db.exec(migration);
+  const config=sources.find(item=>item.key==='ccs-raleigh-sumner');
+  const sourceUrl=config.market_url+'fixture-card-show/';
+  const app=config.sources[1];
+  const candidate={...c,market_slug:config.slug,market_name:config.market_name,organizer:config.organizer,
+   venue:'CCS Raleigh, 3801 Sumner Blvd, Raleigh, NC',title:'CCS fixture card show',source_url:sourceUrl,
+   application_method:'form',application_contact:'',application_url:app};
+  const proposal=async (date,calendarMatch)=>{
+   const at=(await db.query('select now()::text as v')).rows[0].v;
+   const evidence=`CCS fixture card show at 3801 Sumner Blvd, Raleigh on ${date}. The application page confirms an enabled entry for the same CCS event.`;
+   return {...result,source_key:config.key,checked_at:at,ccs_calendar_match:calendarMatch,evidence,
+    candidate:{...candidate,starts_on:date,ends_on:date},
+    receipts:[{...receipt,role:'event',url:sourceUrl,text:evidence,checked_at:at},
+     {...receipt,role:'application',url:app,text:evidence,checked_at:at,form_state:'accepting'}]};
+  };
+  const initial=await publish(await proposal(day,true));
+  assert.equal(initial.created,true);
+  assert.equal((await publish(await proposal(opening,false))).action,'skipped');
+  await db.query('update public.vendor_opportunities set automation_hold=true where id=$1',[initial.id]);
+  assert.equal((await publish(await proposal(opening,true))).action,'skipped');
+  await db.query('update public.vendor_opportunities set automation_hold=false where id=$1',[initial.id]);
+  const moved=await publish(await proposal(opening,true));
+  assert.equal(moved.id,initial.id);
+  assert.equal(moved.created,false);
+  assert.equal(moved.rescheduled,true);
+  const saved=(await db.query('select id,starts_on::text from public.vendor_opportunities where source_url=$1',[sourceUrl])).rows;
+  assert.deepEqual(saved,[{id:initial.id,starts_on:opening}]);
+  assert.equal((await publish(await proposal(day,false))).action,'skipped');
+ });
  await db.close();
 });

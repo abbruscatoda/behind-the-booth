@@ -234,6 +234,11 @@ def run(dry_run=False, *, recheck_only=False):
    community_fetcher=Fetcher(limit=96)
    community_results,live_notes=live_venue_calls(community_fetcher,now)
    community_stats={'live_organizer_forms':len(community_results),'organizer_forms_unconfirmed':live_notes}
+   if getattr(community_fetcher,'browser_enabled',False):
+    from ccs_discovery import live_ccs_calls
+    ccs_results,ccs_notes=live_ccs_calls(community_fetcher,now)
+    community_results.extend(ccs_results)
+    community_stats.update(ccs_verified=len(ccs_results),ccs_unconfirmed=ccs_notes)
    if not dry_run:
     synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
     if not synced.get('paused') and synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')

@@ -10,6 +10,8 @@ on:
       - 'scripts/opportunity-research/community_discovery.py'
       - 'scripts/opportunity-research/community_intake.py'
       - 'scripts/opportunity-research/community_recheck.py'
+      - 'scripts/opportunity-research/ccs_discovery.py'
+      - 'supabase/migrations/*reconcile_ccs_calendar_dates.sql'
       - 'scripts/opportunity-research/official_application_hubs.py'
       - 'supabase/migrations/*reverify_official_application_hubs.sql'
       - 'scripts/opportunity-research/community_sources.json'
@@ -39,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -57,8 +59,16 @@ jobs:
       - name: Check database publication guards
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.community_only)
         run: node --test scripts/test_independent_market_publication.mjs scripts/test_community_discovery.mjs
+      - name: Install read-only form renderer
+        if: github.event_name == 'push'
+        id: form-renderer
+        continue-on-error: true
+        run: |
+          python3 -m pip install --disable-pip-version-check 'playwright==1.56.0'
+          python3 -m playwright install --with-deps --only-shell chromium
       - name: Synchronize reviewed sources and verify current intake
         env:
+          BTB_BROWSER_FALLBACK: ${{ steps.form-renderer.outcome == 'success' && '1' || '0' }}
           VERIFIED_SOURCES: ${{ github.event_name == 'push' }}
           COMMUNITY_ONLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.community_only) }}
           BTB_SUPABASE_URL: ${{ secrets.BTB_SUPABASE_URL }}
