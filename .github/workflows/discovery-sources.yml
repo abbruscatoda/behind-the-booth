@@ -1,5 +1,8 @@
 name: Sync reviewed discovery sources
 on:
+  schedule:
+    # Pick up the companion's morning receipts before their six-hour window expires.
+    - cron: '41 14,18 * * 1,3,5'
   push:
     branches: [main]
     paths:
@@ -54,7 +57,7 @@ jobs:
       - name: Synchronize reviewed sources and verify current intake
         env:
           VERIFIED_SOURCES: ${{ github.event_name == 'push' }}
-          COMMUNITY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.community_only }}
+          COMMUNITY_ONLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.community_only) }}
           BTB_SUPABASE_URL: ${{ secrets.BTB_SUPABASE_URL }}
           BTB_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.BTB_SUPABASE_PUBLISHABLE_KEY }}
           BTB_RESEARCH_SECRET: ${{ secrets.BTB_RESEARCH_SECRET }}

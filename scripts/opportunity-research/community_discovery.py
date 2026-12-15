@@ -169,7 +169,7 @@ def verify_research_lead(lead,now=None):
 def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None,fetcher=None):
  now=now or datetime.now(timezone.utc)
  context=db.rpc('btb_research_community_context')
- results=[];notes=[]
+ results=[];notes=[];pending=[]
  for lead in context.get('leads',[])[:40]:
   if opportunity_keys is not None:
    proposal=lead.get('proposal')
@@ -185,13 +185,18 @@ def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None,fetcher=N
    except (TypeError,ValueError,AttributeError,KeyError):pass
   try:result=verify_research_lead(lead,now)
   except (Uncertain,ValueError,TypeError,KeyError,AttributeError) as error:
+   if fetcher is not None and lead.get('state')=='unverified' and str(error).startswith('Primary-source research receipt is stale;'):
+    sources=[r['url'] for r in lead.get('receipts',[]) if isinstance(r,dict) and r.get('role')=='event' and safe_url(r.get('url'))]
+    if len(set(sources))==1:
+     pending.append({**lead,'source_url':sources[0]})
+     continue
    notes.append({'id':lead.get('id'),'title':str(lead.get('title',''))[:160],'reason':str(error)[:220]})
   else:results.append(result)
  rechecked=0
  if fetcher is not None:
   from community_recheck import recheck_community_call
   verified={(r['candidate']['application_url'],r['candidate']['starts_on']) for r in results}
-  for lead in context.get('rechecks',[])[:32]:
+  for lead in pending[:6]+context.get('rechecks',[])[:32]:
    proposal=lead.get('proposal') or {}
    key=(proposal.get('application_url'),proposal.get('starts_on'))
    if key in verified or (opportunity_keys is not None and key not in opportunity_keys):continue
@@ -200,7 +205,7 @@ def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None,fetcher=N
    except (OSError,ValueError,TypeError,KeyError) as error:
     reason=str(error) if isinstance(error,Uncertain) else source_error(error)
     notes.append({'id':lead.get('id'),'title':str(proposal.get('title',''))[:160],
-                  'reason':reason[:220],'recheck':True})
+                  'reason':reason[:220],'recheck':bool(lead.get('opportunity_id'))})
    else:
     verified.add(key)
     results.append(result)

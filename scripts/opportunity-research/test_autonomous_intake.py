@@ -1,5 +1,8 @@
 """Regressions for public-source discovery and renewal when search is empty."""
-from datetime import datetime, timezone
+from collections import Counter
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
+import io
 import json
 from unittest import TestCase
 from unittest.mock import patch
@@ -8,6 +11,8 @@ import community_discovery as community
 from community_intake import PIMENTO, SPRING_HAVEN, live_venue_calls
 from community_recheck import ccs_choice, recheck_community_call
 from discovery import reviewed_event_urls
+from run import ResearchRPCError
+from sync_sources import publish_batch
 from verifier import Document, Uncertain
 
 NOW = datetime(2026,12,15,15,tzinfo=timezone.utc)
@@ -102,3 +107,33 @@ class AutonomousIntakeTests(TestCase):
         verify.assert_called_once_with(lead,fetcher,NOW)
         self.assertEqual(result,[ready])
         self.assertEqual(stats['rechecks_attempted'],1)
+
+    def test_expired_pending_proposal_is_rescanned_from_its_public_event(self):
+        url = 'https://www.songbird.bar/calendar/sample'
+        proposal = {'application_url':url,'starts_on':'2027-01-09'}
+        lead = {'id':'row','source_key':'songbird-raleigh','state':'unverified','proposal':proposal,
+                'receipts':[{'role':'event','url':url,'checked_at':(NOW-timedelta(hours=8)).isoformat()}]}
+        class DB:
+            def rpc(self,name):
+                if name!='btb_research_community_context':raise AssertionError(name)
+                return {'leads':[lead]}
+        fetcher=object()
+        fresh={'candidate':proposal}
+        with patch('community_recheck.recheck_community_call',return_value=fresh) as verify:
+            saved,_=community.research_inbox(DB(),NOW,fetcher=fetcher)
+        verify.assert_called_once_with({**lead,'source_url':url},fetcher,NOW)
+        self.assertEqual(saved,[fresh])
+
+    def test_one_invalid_publication_does_not_block_other_candidates(self):
+        class DB:
+            def rpc(self,name,body):
+                title=body['p_result']['candidate']['title']
+                if title=='An invalid call':raise ResearchRPCError('Evidence rejected','22023')
+                return {'id':'published','action':'publish','created':True}
+        proposals=[{'candidate':{'title':title,'starts_on':'2027-01-09','availability':'open'}}
+                   for title in ('An invalid call','A verified call')]
+        counts=Counter()
+        with redirect_stdout(io.StringIO()):
+            publish_batch(DB(),'btb_research_publish_community_call',proposals,counts)
+        self.assertEqual(counts['evidence_rejected'],1)
+        self.assertEqual(counts['new_opportunities'],1)

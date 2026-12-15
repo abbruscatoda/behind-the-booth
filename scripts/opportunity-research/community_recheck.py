@@ -200,4 +200,6 @@ def recheck_community_call(lead, fetcher, now):
         app, _ = fetcher.get(app_url)
         receipts = form_receipts(proposal, {**source, 'event_url':source_url}, doc, app, fetcher, now)
     candidate = verify_research_lead({'source_key':source['key'], 'proposal':proposal, 'receipts':receipts}, now)
-    return {**candidate, 'expected_opportunity_id':lead['opportunity_id']}
+    if lead.get('opportunity_id'):
+        candidate['expected_opportunity_id'] = lead['opportunity_id']
+    return candidate

@@ -13,12 +13,28 @@ def sync_community_sources(db):
  if synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
  return True
 
+def publish_batch(db,rpc,results,counts):
+ for result in results:
+  candidate=result['candidate']
+  try:outcome=db.rpc(rpc,{'p_result':result})
+  except ResearchRPCError as error:
+   if error.code not in {'22023','23505','23514'}:raise
+   outcome={'action':'evidence_rejected','reason':str(error)}
+  action=outcome['action']
+  counts[action]+=1
+  if action=='publish':
+   if candidate.get('availability')=='closed':counts['verified_closures']+=1
+   elif outcome.get('created',rpc=='btb_research_publish_discovery'):counts['new_opportunities']+=1
+   else:counts['reverified_opportunities']+=1
+  print(json.dumps({'title':candidate['title'],'starts_on':candidate['starts_on'],'action':action,
+   'availability':candidate['availability'],'id':outcome.get('id'),'reason':outcome.get('reason')},ensure_ascii=False))
+
 def publish_community(db):
  if not sync_community_sources(db):return
- candidates,_=research_inbox(db)
- for candidate in candidates:
-  outcome=db.rpc('btb_research_publish_community_call',{'p_result':candidate})
-  print(json.dumps({'community_event':candidate['candidate']['title'],'action':outcome.get('action'),'reason':outcome.get('reason')}))
+ candidates,stats=research_inbox(db)
+ counts=Counter()
+ publish_batch(db,'btb_research_publish_community_call',candidates,counts)
+ print(json.dumps({'community_publication':dict(counts),'community':stats},ensure_ascii=False))
 
 def publish_reviewed_sources(db):
  """Run a bounded, live publication check using the existing guarded RPCs."""
@@ -36,22 +52,8 @@ def publish_reviewed_sources(db):
  community,community_stats=research_inbox(db,today,fetcher=fetcher)
  community={(x['candidate']['application_url'],x['candidate']['starts_on']):x for x in community+direct}
  counts=Counter()
- for rpc,results in (('btb_research_publish_community_call',community),('btb_research_publish_discovery',events)):
-  for key,result in results.items():
-   if rpc=='btb_research_publish_discovery' and key in community:continue
-   candidate=result['candidate']
-   try:outcome=db.rpc(rpc,{'p_result':result})
-   except ResearchRPCError as error:
-    if error.code not in {'22023','23505','23514'}:raise
-    outcome={'action':'evidence_rejected','reason':str(error)}
-   action=outcome['action']
-   counts[action]+=1
-   if action=='publish':
-    if candidate.get('availability')=='closed':counts['verified_closures']+=1
-    elif outcome.get('created',rpc=='btb_research_publish_discovery'):counts['new_opportunities']+=1
-    else:counts['reverified_opportunities']+=1
-   print(json.dumps({'title':candidate['title'],'starts_on':candidate['starts_on'],'action':action,
-    'availability':candidate['availability'],'id':outcome.get('id'),'reason':outcome.get('reason')},ensure_ascii=False))
+ publish_batch(db,'btb_research_publish_community_call',community.values(),counts)
+ publish_batch(db,'btb_research_publish_discovery',(r for k,r in events.items() if k not in community),counts)
  print(json.dumps({'reviewed_sources':dict(counts),'requests':fetcher.requests,'community':community_stats,
                    'organizer_forms_unconfirmed':direct_notes,'eventeny_profiles_unavailable':profile_failures},ensure_ascii=False))
  if counts['evidence_rejected']:
