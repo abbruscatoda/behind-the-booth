@@ -75,7 +75,16 @@ def form_receipts(proposal, source, doc, application, fetcher, now):
     event_text = visible_text(doc.root)
     form_text = visible_text(application.root)
     if source['key'] == CCS_KEY and not read['closed']:
-        choice = ccs_choice(application, proposal['title'], proposal['starts_on'], proposal['ends_on'])
+        try:
+            choice = ccs_choice(application, proposal['title'], proposal['starts_on'], proposal['ends_on'])
+        except Uncertain:
+            # Google Forms can render an initially disabled form. Verify the
+            # same dates against the enabled choices after it loads.
+            render = getattr(fetcher, 'get_rendered_form', None)
+            rendered = render(app_url) if render else None
+            if not rendered or not read_public_form(rendered[0])['complete']:
+                raise
+            choice = ccs_choice(rendered[0], proposal['title'], proposal['starts_on'], proposal['ends_on'])
         form_text = 'Raleigh Vendor Participation Form. What event would you like to sign up for? ' + choice + ' Submit'
         table_fee = re.search(r'\$([\d,]+(?:\.\d{2})?)\s*/\s*table\b', choice)
         if table_fee:

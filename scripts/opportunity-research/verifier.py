@@ -104,7 +104,7 @@ def valid_url(url):
  # Google Docs/Forms must not be used to fetch documents, sign-in, prefill,
  # entry values, or arbitrary query paths.
  if p.hostname=='forms.gle' and (not re.fullmatch(r'/[A-Za-z0-9_-]{6,60}',p.path) or p.query):return False
- if p.hostname=='docs.google.com' and (not re.fullmatch(r'/forms/d/e/[A-Za-z0-9_-]{20,120}/viewform',p.path) or p.query not in ('','usp=send_form','usp=sf_link','usp=sharing','usp=header')):return False
+ if p.hostname=='docs.google.com' and (not re.fullmatch(r'/forms/d/e/[A-Za-z0-9_-]{20,120}/viewform',p.path) or p.query not in ('','usp=send_form','usp=sf_link','usp=sharing','usp=header','usp=publish-editor')):return False
  if p.hostname=='artspacenc.org' and p.path.rstrip('/')!='/calls-for-art':return False
  if p.hostname=='form.jotform.com' and (not re.fullmatch(r'/[0-9]{10,20}',p.path) or p.query):return False
  if p.hostname=='pci.jotform.com' and (not re.fullmatch(r'/form/[0-9]{10,20}',p.path) or p.query):return False
@@ -162,6 +162,7 @@ class Fetcher:
   self.limit=limit;self.requests=0;self.cache={};self.failures={};self.opener=build_opener(SafeRedirect())
   self.browser_enabled=os.environ.get('BTB_BROWSER_FALLBACK')=='1'
   self.browser_attempts=0;self.browser_successes=0;self.browser_failures={}
+  self.rendered_forms={}
   self.browser_max_attempts=6
  def _browser_form(self,url):
   from browser_forms import public_google_form,render_public_form,BrowserUnavailable
@@ -179,6 +180,9 @@ class Fetcher:
    return None
   self.browser_successes+=1
   return result
+ def get_rendered_form(self,url):
+  if url not in self.rendered_forms:self.rendered_forms[url]=self._browser_form(url)
+  return self.rendered_forms[url]
  def get(self,url):
   if not valid_url(url):raise ValueError('Untrusted URL')
   if url in self.cache:return self.cache[url]
@@ -196,7 +200,7 @@ class Fetcher:
    # Do not bypass sign-in or permissions. A browser may render a publicly
    # accessible Google Form even when the static fetch receives 401/403.
    if exc.code in (401,403):
-    browser_result=self._browser_form(url)
+    browser_result=self.get_rendered_form(url)
     if browser_result:
      self.cache[url]=browser_result
      return browser_result
@@ -215,7 +219,7 @@ class Fetcher:
     from category_rules import visible_text
     baseline=visible_text(result[0].root)
     if len(baseline)<260:
-     alternative=self._browser_form(url)
+     alternative=self.get_rendered_form(url)
      if alternative and len(visible_text(alternative[0].root))>len(baseline):
       result=alternative
   self.cache[url]=result

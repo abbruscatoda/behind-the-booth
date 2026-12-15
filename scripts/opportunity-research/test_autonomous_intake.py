@@ -9,8 +9,9 @@ from unittest.mock import patch
 
 import community_discovery as community
 from community_intake import PIMENTO, SPRING_HAVEN, live_venue_calls
-from community_recheck import ccs_choice, recheck_community_call
+from community_recheck import ccs_choice, form_receipts, recheck_community_call
 from discovery import reviewed_event_urls
+from official_application_hubs import KEPT, verify_hub
 from run import ResearchRPCError
 from sync_sources import publish_batch
 from verifier import Document, Uncertain, valid_url
@@ -79,6 +80,40 @@ class AutonomousIntakeTests(TestCase):
         for changed in (selected.replace('1/10','1/11'),selected.replace('role=', 'aria-disabled="true" role=')):
             with self.assertRaises(Uncertain):
                 ccs_choice(Document(changed),'Sample Market','2027-01-09','2027-01-10')
+
+    def test_google_hydration_requires_the_same_enabled_event_choice(self):
+        app = 'https://docs.google.com/forms/d/e/' + 'a' * 30 + '/viewform'
+        event = 'https://ccs-raleigh.com/events/test/'
+        opener = Document(f'<a href="{app}">Vendor application</a>')
+        html = ('<h1>Raleigh Vendor Participation Form</h1><div role="button">Submit</div>'
+                '<div role="checkbox" data-answer-value="Comic Market - 1/9 - 1/10 ($100/table)"></div>')
+        static = Document(html.replace('role="checkbox"', 'role="checkbox" aria-disabled="true"'))
+        proposal = {'application_url':app,'title':'Comic Market','starts_on':'2027-01-09','ends_on':'2027-01-10'}
+        source = {'event_url':event,'key':'ccs-raleigh-sumner'}
+        class PublicReader:
+            def __init__(self, rendered):
+                self.rendered = rendered
+            def get_rendered_form(self, url):
+                return Document(self.rendered), 'f' * 64
+        receipt = form_receipts(proposal.copy(),source,opener,static,PublicReader(html),NOW)
+        self.assertIn('$100/table',receipt[1]['text'])
+        with self.assertRaises(Uncertain):
+            form_receipts(proposal.copy(),source,opener,static,PublicReader(html.replace('1/10','1/11')),NOW)
+
+    def test_shared_kept_hub_only_verifies_the_current_named_edition(self):
+        app='https://thepatchworkmarket.com/kept-apply/'
+        base={'id':'fixture','updated_at':NOW.isoformat(),'source_url':KEPT,'application_url':app,
+              'title':'KEPT Vintage Market — Sweethearts','starts_on':'2027-02-14','ends_on':'2027-02-14',
+              'deadline_date':'2027-01-01'}
+        web=Pages({
+            KEPT:('<h2>KEPT 2027 markets and deadlines</h2><p>Applications: Open now. Next deadline: Sweethearts, January 1.</p>'
+                  '<table><tr><td>Sweethearts (next)</td><td>February 14</td><td>Jan 1</td></tr></table>'),
+            app:'<h1>KEPT Vintage Market</h1><a href="https://forms.gle/SampleForm">Apply to vend</a>',
+        })
+        self.assertEqual(verify_hub(base,web,NOW)['availability'],'open')
+        for change in ({'title':'KEPT Vintage Market — Cosmic'},{'starts_on':'2027-02-15'}):
+            with self.assertRaises(Uncertain):
+                verify_hub({**base,**change},web,NOW)
 
     def test_zapp_refreshes_the_exact_show_and_never_uses_a_different_application(self):
         url='https://www.zapplication.org/event-info.php?ID=15072'

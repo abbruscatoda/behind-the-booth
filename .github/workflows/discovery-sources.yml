@@ -10,6 +10,8 @@ on:
       - 'scripts/opportunity-research/community_discovery.py'
       - 'scripts/opportunity-research/community_intake.py'
       - 'scripts/opportunity-research/community_recheck.py'
+      - 'scripts/opportunity-research/official_application_hubs.py'
+      - 'supabase/migrations/*reverify_official_application_hubs.sql'
       - 'scripts/opportunity-research/community_sources.json'
       - 'scripts/test_community_discovery.mjs'
       - 'supabase/migrations/*community_vendor_discovery.sql'

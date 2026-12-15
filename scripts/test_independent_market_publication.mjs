@@ -176,5 +176,46 @@ register_discovery_sources(Capture(), [])
    assert.deepEqual(row,{publication:'published',review_state:'verified',status});
   }
  });
+ await t.test('reviewed legacy hub refresh is limited to fresh intake evidence for the exact public record',async()=>{
+  await db.exec('ALTER TABLE public.vendor_opportunities ADD COLUMN deadline_date date');
+  const path=migrations.find(file=>file.endsWith('_reverify_official_application_hubs.sql'));
+  await db.exec(await readFile(new URL(path,root),'utf8'));
+  const source='https://shoplocalraleigh.org/brewgaloo/';
+  const app=source+'brewgaloo-applications/';
+  const row=(await db.query(`
+   WITH target AS (
+    INSERT INTO public.markets(slug,name,city,state,organizer)
+    VALUES('brewgaloo','Brewgaloo','Raleigh','NC','Shop Local Raleigh') RETURNING id
+   )
+   INSERT INTO public.vendor_opportunities(
+    market_id,title,city,organizer,source_url,application_url,starts_on,ends_on,availability,
+    verification_policy,automation_hold,verified_at,booth_fee,eligibility
+   )
+   SELECT id,'Brewgaloo 2027 — Vendor Applications','Raleigh','Shop Local Raleigh',$1,$2,$3,$3,'open',
+    'manual-official-application-hub-v1',true,now()-interval '9 days',45,'Existing requirements'
+   FROM target RETURNING id,updated_at::text
+  `,[source,app,day])).rows[0];
+  const context=()=>value('select public.btb_research_official_hub_intake() as result');
+  await db.query("select set_config('request.headers','{}',false)");
+  await assert.rejects(context(),/authorization required/);
+  await db.query("select set_config('request.headers',$1,false)",[JSON.stringify({'x-btb-research-secret':'f'.repeat(64)})]);
+  assert.deepEqual((await context()).items.map(x=>x.id),[row.id]);
+  const receipt={policy:'official-application-hub-status-v1',id:row.id,expected_updated_at:row.updated_at,
+   availability:'open',starts_on:day,ends_on:day,source_url:source,application_url:app,
+   checked_at:now,source_hash:'a'.repeat(64),application_hash:'b'.repeat(64),
+   evidence:'The organizer confirms exact dates and the current vendor application window.'};
+  const refresh=input=>value('select public.btb_research_official_hub_intake($1) as result',[input]);
+  assert.equal((await refresh({...receipt,application_url:'https://other.example/'})).action,'skipped');
+  await assert.rejects(refresh({...receipt,checked_at:'2000-01-01T00:00:00Z'}),/Invalid current/);
+  await db.query("update public.markets set is_hidden=true where slug='brewgaloo'");
+  assert.equal((await refresh(receipt)).action,'skipped');
+  await db.query("update public.markets set is_hidden=false where slug='brewgaloo'");
+  assert.equal((await refresh(receipt)).action,'publish');
+  assert.equal((await refresh(receipt)).action,'skipped');
+  const live=(await db.query(`select btb_opportunity_state(availability,deadline,verified_at,ends_on) status,
+   automation_hold,booth_fee::int,eligibility from public.vendor_opportunities where id=$1`,[row.id])).rows[0];
+  assert.deepEqual(live,{status:'open',automation_hold:true,booth_fee:45,eligibility:'Existing requirements'});
+  assert.deepEqual((await context()).items,[]);
+ });
  await db.close();
 });

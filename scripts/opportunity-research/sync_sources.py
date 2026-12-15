@@ -45,6 +45,8 @@ def publish_reviewed_sources(db):
  if not context['enabled'] or not sync_community_sources(db):return
  today=datetime.now(timezone.utc)
  fetcher=Fetcher(limit=96)
+ from official_application_hubs import refresh_hubs
+ hub_verified=refresh_hubs(db,fetcher,today)
  direct,direct_notes=live_venue_calls(fetcher,today)
  known={(canonical_application(x['application_url']) or x['application_url'],x['starts_on']) for x in context['items']}
  urls,profile_failures=reviewed_event_urls(fetcher,today)
@@ -72,7 +74,7 @@ def publish_reviewed_sources(db):
  community={(x['candidate']['application_url'],x['candidate']['starts_on']):x for x in community+direct}
  publish_batch(db,'btb_research_publish_community_call',community.values(),counts)
  publish_batch(db,'btb_research_publish_discovery',(r for k,r in events.items() if k not in community),counts)
- print(json.dumps({'reviewed_sources':dict(counts),'requests':fetcher.requests,'community':community_stats,
+ print(json.dumps({'reviewed_sources':dict(counts),'hub_status_confirmed':hub_verified,'requests':fetcher.requests,'community':community_stats,
                    'organizer_forms_unconfirmed':direct_notes,'eventeny_profiles_unavailable':profile_failures},ensure_ascii=False))
  if counts['evidence_rejected']:
   print('::warning::One or more candidates failed the existing publication guards. Review the scoped diagnostics.')
