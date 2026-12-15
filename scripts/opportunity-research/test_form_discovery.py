@@ -153,7 +153,7 @@ class AutoPublicFormTests(unittest.TestCase):
     raise AssertionError('Unexpected RPC '+name)
   class FakeFetcher:
    def __init__(self,limit):self.limit=limit;self.requests=0
-  with patch.object(worker,'Database',FakeDB),patch.object(worker,'Fetcher',FakeFetcher),patch.object(worker,'discover',return_value=([],[])),patch.object(worker,'discover_triangle',return_value=([result],[],{})),contextlib.redirect_stdout(io.StringIO()):
+  with patch.object(worker,'Database',FakeDB),patch.object(worker,'Fetcher',FakeFetcher),patch('community_intake.live_venue_calls',return_value=([],[])),patch.object(worker,'discover',return_value=([],[])),patch.object(worker,'discover_triangle',return_value=([result],[],{})),contextlib.redirect_stdout(io.StringIO()):
    worker.run(False)
   self.assertIn('btb_research_publish_form',calls)
   self.assertLess(calls.index('btb_research_record_discovery_leads_v2'),calls.index('btb_research_publish_form'))

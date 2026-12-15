@@ -16,7 +16,7 @@ SOURCES={entry['key']:entry for entry in WATCHLIST}
 POLICY='reviewed-community-call-v1'
 MONTHS='January February March April May June July August September October November December'.split()
 EMAIL=re.compile(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,240}[A-Za-z0-9])?\.[A-Za-z]{2,24}')
-CLOSED=re.compile(r'no longer accepting|applications?\s+(?:have\s+|are\s+)?closed|vendor\s+(?:spaces?\s+)?sold out|all available price options\s+(?:are\s+)?sold out|(?:vendor\s+)?(?:registration|application)\s+(?:is\s+)?invite[ -]only|not accepting (?:any |new )?vendors\b(?!\s+in (?:the following|these|certain) (?:product )?categories)',re.I)
+CLOSED=re.compile(r'no longer accepting|applications?\s+(?:have\s+|are\s+)?closed|vendor\s+(?:spaces?\s+)?sold out|all available price options\s+(?:are\s+)?sold out|(?:vendor\s+)?(?:registration|application)\s+(?:is\s+)?invite[ -]only|not accepting (?:any |new )?vendors\b(?!\s+(?:in (?:the following|these|certain) (?:product )?categories|who sell|selling|offering))',re.I)
 CALL=re.compile(r'call(?:ing)?\s+(?:for\s+)?(?:local\s+)?(?:vendors?|makers?|artists?)|(?:seeking|looking for|accepting|inviting)\s+(?:local\s+|new\s+)?(?:vendors?|makers?|artists?)|(?:vendor|artist)\s+(?:application|call|registration)|applications?\s+open|apply\s+(?:now|today|to vend|to this show)|interested in vending\?\s*apply here|become a vendor',re.I)
 WAITLIST_ONLY=re.compile(r'\b(?:wait(?:ing)?[ -]?list[ -]+only|only (?:accepting|taking) (?:applications? (?:for|to) )?(?:the )?wait(?:ing)?[ -]?list)\b',re.I)
 WAITLIST_FEE_WAIVED=re.compile(r'\b(?:do not pay (?:the |an )?application fee|(?:no|waived) application fee)\b.{0,85}\bwait(?:ing)?[ -]?list\b',re.I)
@@ -128,6 +128,14 @@ def verify_research_lead(lead,now=None):
  # Date-only cutoffs stay date-only; no midnight deadline is invented here.
  if c.get('deadline_date') and not date_attested(c['deadline_date'],texts):raise Uncertain('Application deadline is not source-attested.')
  if c.get('deadline_date') and datetime.fromisoformat(c['deadline_date']).date()<today:status='closed'
+ clock=c.get('deadline_time_et')
+ if clock is not None:
+  if not c.get('deadline_date') or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]',clock):raise Uncertain('Invalid exact application cutoff.')
+  cutoff=datetime.fromisoformat(c['deadline_date']+'T'+clock).replace(tzinfo=ZoneInfo('America/New_York'))
+  cutoff_text=f'{cutoff.hour%12 or 12}:{cutoff.minute:02} '+('am' if cutoff.hour<12 else 'pm')
+  if not any(cutoff_text in r['text'].lower().replace('.','') and date_attested(c['deadline_date'],r['text']) for r in intakes):
+   raise Uncertain('The application cutoff time is not source-attested.')
+  if cutoff<=now:status='closed'
  fees={}
  for field in ('booth_fee','application_fee','deposit'):
   value=c.get(field)
@@ -136,7 +144,7 @@ def verify_research_lead(lead,now=None):
    proof=next((r for r in receipts if r.get('role') in {'fee','application'} and any(float(m.replace(',',''))==value for m in re.findall(r'\$\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)',r['text']))),None)
    if field=='application_fee' and value==0 and status=='waitlist':
     proof=next((r for r in receipts if r.get('role') in {'fee','application'} and r['url']==app and WAITLIST_FEE_WAIVED.search(r['text'])),proof)
-   if not proof or not re.search({'booth_fee':r'booth|vendor fee|table|space','application_fee':r'application|jury','deposit':r'deposit'}[field],proof['text'],re.I):raise Uncertain('A fee needs its own application-specific labeled evidence.')
+   if not proof or not re.search({'booth_fee':r'booth|vendor fee|table|space|fee is \$[\d,.]+ for the event','application_fee':r'application|jury','deposit':r'deposit'}[field],proof['text'],re.I):raise Uncertain('A fee needs its own application-specific labeled evidence.')
   fees[field]=value
  options=c.get('pricing_options',[])
  if not isinstance(options,list) or len(options)>12:raise Uncertain('Invalid published pricing options.')
@@ -158,7 +166,7 @@ def verify_research_lead(lead,now=None):
  return {'policy':POLICY,'decision':'publish','source_key':source['key'],'candidate':candidate,'checked_at':now.isoformat(),
   'receipts':receipts,'evidence':event['text'][:1200]+' '+intake['text'][:1800]}
 
-def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None):
+def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None,fetcher=None):
  now=now or datetime.now(timezone.utc)
  context=db.rpc('btb_research_community_context')
  results=[];notes=[]
@@ -179,8 +187,29 @@ def research_inbox(db,now=None,dry_run=False, *, opportunity_keys=None):
   except (Uncertain,ValueError,TypeError,KeyError,AttributeError) as error:
    notes.append({'id':lead.get('id'),'title':str(lead.get('title',''))[:160],'reason':str(error)[:220]})
   else:results.append(result)
- if notes and not dry_run:db.rpc('btb_research_community_hints',{'p_hints':[{'id':row['id'],'reason':row['reason']} for row in notes if row['id']]})
- return results,{'watchlist_sources':len(WATCHLIST),'inbox_checked':len(context.get('leads',[])[:40]),'verified_calls':len(results),'unconfirmed':notes[:20]}
+ rechecked=0
+ if fetcher is not None:
+  from community_recheck import recheck_community_call
+  verified={(r['candidate']['application_url'],r['candidate']['starts_on']) for r in results}
+  for lead in context.get('rechecks',[])[:32]:
+   proposal=lead.get('proposal') or {}
+   key=(proposal.get('application_url'),proposal.get('starts_on'))
+   if key in verified or (opportunity_keys is not None and key not in opportunity_keys):continue
+   rechecked+=1
+   try:result=recheck_community_call(lead,fetcher,now)
+   except (OSError,ValueError,TypeError,KeyError) as error:
+    reason=str(error) if isinstance(error,Uncertain) else source_error(error)
+    notes.append({'id':lead.get('id'),'title':str(proposal.get('title',''))[:160],
+                  'reason':reason[:220],'recheck':True})
+   else:
+    verified.add(key)
+    results.append(result)
+ if notes and not dry_run:
+  hints=[{k:row[k] for k in ('id','reason','recheck') if k in row} for row in notes if row['id']]
+  for offset in range(0,len(hints),60):
+   db.rpc('btb_research_community_hints',{'p_hints':hints[offset:offset+60]})
+ return results,{'watchlist_sources':len(WATCHLIST),'inbox_checked':len(context.get('leads',[])[:40]),
+                 'rechecks_attempted':rechecked,'verified_calls':len(results),'unconfirmed':notes[:20]}
 
 MAX_WEBSITE_ROOT_QUERIES=48
 

@@ -5,10 +5,13 @@ on:
     paths:
       - 'scripts/opportunity-research/discovery.py'
       - 'scripts/opportunity-research/community_discovery.py'
+      - 'scripts/opportunity-research/community_intake.py'
+      - 'scripts/opportunity-research/community_recheck.py'
       - 'scripts/opportunity-research/community_sources.json'
       - 'scripts/test_community_discovery.mjs'
       - 'supabase/migrations/*community_vendor_discovery.sql'
       - 'supabase/migrations/*community_verified_intake.sql'
+      - 'supabase/migrations/*autonomous_community_rechecks.sql'
       - 'scripts/opportunity-research/run.py'
       - 'scripts/opportunity-research/sync_sources.py'
       - 'scripts/opportunity-research/independent_markets.py'
@@ -26,12 +29,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: reviewed-discovery-source-sync
+  group: vendor-opportunity-research
   cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,16 +51,16 @@ jobs:
       - name: Check database publication guards
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.community_only)
         run: node --test scripts/test_independent_market_publication.mjs scripts/test_community_discovery.mjs
-      - name: Synchronize reviewed sources
+      - name: Synchronize reviewed sources and verify current intake
         env:
-          REGISTRY_ONLY: ${{ github.event_name == 'push' }}
+          VERIFIED_SOURCES: ${{ github.event_name == 'push' }}
           COMMUNITY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.community_only }}
           BTB_SUPABASE_URL: ${{ secrets.BTB_SUPABASE_URL }}
           BTB_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.BTB_SUPABASE_PUBLISHABLE_KEY }}
           BTB_RESEARCH_SECRET: ${{ secrets.BTB_RESEARCH_SECRET }}
         run: |
-          if [ "$REGISTRY_ONLY" = "true" ]; then
-            python3 scripts/opportunity-research/sync_sources.py --registry-only
+          if [ "$VERIFIED_SOURCES" = "true" ]; then
+            python3 scripts/opportunity-research/sync_sources.py --verified-sources
           elif [ "$COMMUNITY_ONLY" = "true" ]; then
             python3 scripts/opportunity-research/sync_sources.py --community-only
           else

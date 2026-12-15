@@ -86,7 +86,7 @@ class SourceRegistryTests(unittest.TestCase):
         'source_url':'https://westernwakefarmersmarket.org/',
         'organizer':'Western Wake Farmers Market','city':'Morrisville',
         'title':'Learn more and apply'}
-  with patch.object(worker,'Database',FakeDB),patch.object(worker,'Fetcher',FakeFetcher),\
+  with patch.object(worker,'Database',FakeDB),patch.object(worker,'Fetcher',FakeFetcher),patch('community_intake.live_venue_calls',return_value=([],[])),\
        patch.object(worker,'discover',return_value=([],[])),\
        patch.object(worker,'discover_triangle',return_value=([],[lead],{})),\
        patch.object(recurring_market,'discover_recurring',return_value=[]),\

@@ -8,11 +8,17 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
 from research_quality import apply_quality_gate,add_review_suggestions
 from review_policy import defer_inconclusive_review, transient_source_failure
-from verifier import Fetcher, discover, verify, canonical_event, canonical_application, application_key, norm, Uncertain, verify_artspace
+from verifier import Fetcher, discover, verify, canonical_event, canonical_application, application_key, norm, Uncertain, verify_artspace, source_error
 from discovery import discover_triangle
 
 class NoRedirect(HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):raise ValueError("Database redirects are not allowed")
+
+class ResearchRPCError(RuntimeError):
+ """Sanitized failure from the existing worker API, with a retry classification."""
+ def __init__(self,message,code=None):
+  super().__init__(message)
+  self.code=code
 
 class Database:
  def __init__(self):
@@ -39,7 +45,7 @@ class Database:
     if isinstance(received,str) and re.fullmatch(r'(?:[A-Z0-9]{5}|PGRST[0-9]{3})',received):
      error_code=received
    except (ValueError,UnicodeError,OSError):pass
-   raise RuntimeError(f'{name} failed (HTTP {cause.code}, code {error_code}); inspect database diagnostics.') from None
+   raise ResearchRPCError(f'{name} failed (HTTP {cause.code}, code {error_code}); inspect database diagnostics.',error_code) from None
   except Exception:
    raise RuntimeError(f'{name} failed (network or response error); inspect database diagnostics.') from None
 
@@ -224,12 +230,18 @@ def run(dry_run=False, *, recheck_only=False):
   if not recheck_only:
    # Community sources have a separate request budget and a private primary-source inbox.
    from community_discovery import WATCHLIST,research_inbox,website_hints
-   community_results=[];community_stats={}
+   from community_intake import live_venue_calls
+   community_fetcher=Fetcher(limit=96)
+   community_results,live_notes=live_venue_calls(community_fetcher,now)
+   community_stats={'live_organizer_forms':len(community_results),'organizer_forms_unconfirmed':live_notes}
    if not dry_run:
     synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
     if not synced.get('paused') and synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
-    community_results,community_stats=research_inbox(db,now)
-    community_fetcher=Fetcher(limit=48)
+    inbox,inbox_stats=research_inbox(db,now,fetcher=community_fetcher)
+    # Direct live reads win over simultaneous companion proposals for the
+    # same organizer, application and occurrence.
+    community_results=inbox+community_results
+    community_stats.update(inbox_stats)
     hints,source_failures=website_hints(community_fetcher,now)
     if hints:db.rpc('btb_research_community_hints',{'p_hints':hints})
     community_stats.update(source_requests=community_fetcher.requests,source_failures=source_failures,hints=len(hints))
@@ -260,10 +272,10 @@ def run(dry_run=False, *, recheck_only=False):
      if item.get('verification_policy')=='reviewed-community-call-v1' and not item['automation_hold']}
    if community_keys:
     from community_discovery import research_inbox
-    results,_=research_inbox(db,now,dry_run,opportunity_keys=community_keys)
+    results,_=research_inbox(db,now,dry_run,opportunity_keys=community_keys,fetcher=fetcher)
     found={(r['candidate']['application_url'],r['candidate']['starts_on']):r for r in results}
   known={(canonical_application(i['application_url']) or i['application_url'],i['starts_on']) for i in context['items']}
-  def apply(item,result):
+  def publish(item,result):
    # Seasonal waitlists use a separate, tightly scoped official-source
    # verification policy. The dated-event quality gate expects an exact
    # event deadline and must not silently downgrade a verified waitlist.
@@ -304,7 +316,20 @@ def run(dry_run=False, *, recheck_only=False):
    else:
     response=db.rpc('btb_research_apply',{'p_id':item['id'] if item else None,'p_result':result,'p_expected_updated_at':item['updated_at'] if item else None})
    counts[response['action']]+=1
+   if response['action']=='publish':
+    if result.get('candidate',{}).get('availability')=='closed':counts['verified_closures']+=1
+    elif response.get('created',item is None and not result.get('expected_opportunity_id')):counts['new_opportunities']+=1
+    else:counts['reverified_opportunities']+=1
    print(json.dumps({'title':item['title'] if item else result['candidate']['title'],'action':response['action'],'reason':response.get('reason',''),'category_states':{c:e['status'] for c,e in result.get('category_evidence',{}).get('categories',{}).items()} if response['action']=='publish' else {}},ensure_ascii=False))
+  def apply(item,result):
+   try:publish(item,result)
+   except ResearchRPCError as error:
+    if error.code not in {'22023','23505','23514'}:raise
+    # One record that fails the database's evidence or duplicate guard
+    # must not prevent independently verified records from publishing.
+    counts['candidate_write_rejected']+=1
+    title=item['title'] if item else result.get('candidate',{}).get('title','Vendor opportunity')
+    print(json.dumps({'title':title,'action':'evidence_rejected','reason':str(error)}))
   for item in context['items']:
    if item['automation_hold']:counts['held']+=1;continue
    if item['ends_on']<now.astimezone(__import__('zoneinfo').ZoneInfo('America/New_York')).date().isoformat():
@@ -329,7 +354,10 @@ def run(dry_run=False, *, recheck_only=False):
      continue
     result={'decision':'closed' if item.get('deadline') and datetime.fromisoformat(item['deadline'].replace('Z','+00:00'))<now else 'review','reason':str(error)}
    except Exception as error:
-    if not transient_source_failure(error):raise
+    if not transient_source_failure(error):
+     if not isinstance(error,HTTPError) or error.code not in (401,403,404,410):raise
+     counts['source_access_unavailable']+=1
+     print(json.dumps({'title':item['title'],'action':'source_access_unavailable','reason':source_error(error)}))
     result={'decision':'closed' if item.get('deadline') and datetime.fromisoformat(item['deadline'].replace('Z','+00:00'))<now else 'review','reason':'Official source could not be read reliably. The next successful run can resolve this automatically.'}
    apply(item,result)
   discovery_stats={}
@@ -516,7 +544,8 @@ def run(dry_run=False, *, recheck_only=False):
     counts['shortcuts_resolved']=reconciled.get('resolved',0)
    discovery_stats['recurring_verification_notes']=recurring_diagnostics[:8]
   if fetcher.requests>=fetcher.limit:
-   problems.append('Source request budget reached. Some checks may be deferred or need review.')
+   counts['source_budget_reached']+=1
+   print('::warning::Source request budget reached. Remaining candidates will be checked on subsequent runs.')
   if getattr(fetcher,'browser_enabled',False):
    discovery_stats['browser_forms']={'attempts':fetcher.browser_attempts,
     'successful_public_renders':fetcher.browser_successes,

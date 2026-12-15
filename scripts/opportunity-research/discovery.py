@@ -103,6 +103,35 @@ REVIEWED_EVENTENY_EVENTS = (
  (date(2027, 4, 25), 'https://www.eventeny.com/events/carolina-fear-fest-2027-33105/'),
 )
 
+EVENTENY_ORGANIZERS = (
+ 'https://www.eventeny.com/company/?c=67442',  # Anime Paradaisu
+ 'https://www.eventeny.com/company/shopandstrollmarkets/',
+ 'https://www.eventeny.com/company/?c=28552',  # Carolina Fear Fest
+ 'https://www.eventeny.com/company/newrowproductions/',
+)
+
+def reviewed_event_urls(fetcher,now):
+ """Read upcoming, in-region events directly from public organizer profiles."""
+ from category_rules import nodes_with_parents,visible_text
+ today=now.astimezone(ZoneInfo('America/New_York')).date()
+ events=[url for last_day,url in REVIEWED_EVENTENY_EVENTS if last_day>=today]
+ failures=[]
+ for profile in EVENTENY_ORGANIZERS:
+  try:doc,_=fetcher.get(profile)
+  except (OSError,ValueError) as error:
+   failures.append({'source':profile,'reason':source_error(error)})
+   continue
+  upcoming={}
+  for section in doc.root.walk():
+   if section.tag!='section' or not any(n.tag=='h1' and n.text().startswith('Events hosted by ') for n in section.children if hasattr(n,'tag')):continue
+   for node,parents in nodes_with_parents(section):
+    if node.tag!='a' or not node.attrs.get('href') or any(p.attrs.get('data-section')=='past-events' for p in parents):continue
+    url=canonical_event(urljoin(profile,node.attrs['href']))
+    place=visible_text(node).lower().split(' . north carolina',1)
+    if url and len(place)==2 and place[0].strip() in CITIES:upcoming.setdefault(url,None)
+  events.extend(list(upcoming)[:5])
+ return list(dict.fromkeys(events))[:MAX_EVENTS],failures
+
 class NoSearchRedirect(HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):
   raise ValueError('Search feed redirected')
@@ -220,6 +249,8 @@ def _stage_event(source,app,fetcher,now):
   _,start,end,addr=validate_event(doc,now,organizer)
  except (Uncertain,TypeError,ValueError):
   return None
+ if norm(addr.get('streetAddress') or '') in {'','tba','tbd','tobeannounced','tobedetermined'}:
+  return None
  if not any(canonical_application(link)==app for node in doc.root.walk()
             if 'app-card' in node.attrs.get('class','').split()
             for link in node.links(source)):
@@ -253,6 +284,8 @@ def _stage_event(source,app,fetcher,now):
   return None
  if not candidate.get('deadline') or candidate.get('state')!='NC':
   return None
+ if not urlparse(source).query and datetime.fromisoformat(candidate['deadline']).date()>end.date():
+  return None
  if (candidate.get('city') or '').lower() not in CITIES:
   return None
  # The database independently checks the submitted market identity, date,
@@ -272,6 +305,27 @@ def _stage_event(source,app,fetcher,now):
  result['reason']='Organizer account, dated event and enabled vendor application independently verified for automated publication.'
  return result
 
+def verify_event_urls(event_urls,fetcher,now,known,*,limit=MAX_NEW_DRAFTS):
+ """Use the same live validation and deduplication for all discovery inputs."""
+ staged={}
+ for event in event_urls:
+  if len(staged)>=limit:break
+  try:
+   doc,_=fetcher.get(event)
+  except (OSError,ValueError):continue
+  appcards={a for node in doc.root.walk() if 'app-card' in node.attrs.get('class','').split()
+            for url in node.links(event) if (a:=canonical_application(url))}
+  for app in sorted(appcards)[:8]:
+   try:candidate=_stage_event(event,app,fetcher,now)
+   except (OSError,ValueError,KeyError,TypeError,AttributeError):continue
+   if not candidate:continue
+   data=candidate['candidate']
+   key=(data['application_url'],data['starts_on'])
+   if key in staged or key in known:continue
+   staged[key]=candidate
+   if len(staged)>=limit:break
+ return staged
+
 def discover_triangle(fetcher,now=None,include_search=True,known=None,include_calendars=True,backlog=None):
  """Returns (unpublished candidates, form leads, diagnostics).
 
@@ -282,8 +336,8 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
  """
  now=now or datetime.now(timezone.utc)
  known=known or set()
- today=now.astimezone(ZoneInfo('America/New_York')).date()
- reviewed_events=[url for last_day,url in REVIEWED_EVENTENY_EVENTS if include_search and last_day>=today][:MAX_EVENTS]
+ reviewed_events,reviewed_failures=reviewed_event_urls(fetcher,now) if include_search else ([],[])
+ staged=verify_event_urls(reviewed_events,fetcher,now,known)
  events=set()
  apps=set()
  raw_leads={}
@@ -365,28 +419,9 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
     if url:events.add(url)
   except Exception:
    continue
- staged={}
  from regional_search import rotate
  remaining_events=rotate(sorted(events.difference(reviewed_events)),now,MAX_EVENTS-len(reviewed_events))
- for event in reviewed_events+remaining_events:
-  if len(staged)>=MAX_NEW_DRAFTS:break
-  try:
-   doc,_=fetcher.get(event)
-   es,aa,_=extract_links(doc,event)
-   appcards=set()
-   for node in doc.root.walk():
-    if 'app-card' not in node.attrs.get('class','').split():continue
-    appcards.update(a for u in node.links(event) if (a:=canonical_application(u)))
-   for app in sorted(appcards)[:8]:
-    candidate=_stage_event(event,app,fetcher,now)
-    if not candidate:continue
-    data=candidate['candidate']
-    key=(data['application_url'],data['starts_on'])
-    if key in staged or key in known:continue
-    staged[key]=candidate
-    if len(staged)>=MAX_NEW_DRAFTS:break
-  except Exception:
-   continue
+ staged.update(verify_event_urls(remaining_events,fetcher,now,known|set(staged),limit=MAX_NEW_DRAFTS-len(staged)))
  # Previously saved applications are re-researched even when they
  # were outside the earlier per-run discovery slice. A saved URL alone is
  # never evidence: the currently fetched official organizer root must still
@@ -429,6 +464,7 @@ def discover_triangle(fetcher,now=None,include_search=True,known=None,include_ca
  known_apps={url for url,_ in known if url}
  leads=rotate([lead for lead in raw_leads.values() if lead['target_url'] not in known_apps],now,MAX_LEADS)
  stats={'discovery_sources':len(SOURCES),'optional_source_failures':failures[:10],
+        'reviewed_event_links':len(reviewed_events),'reviewed_event_source_failures':reviewed_failures,
         'discovery_event_urls':len(events.union(reviewed_events)),'discovery_vendor_application_urls':len(apps),
         'discovery_followed_organizer_pages':len(followed),
         'discovery_verified_candidates':len(staged),

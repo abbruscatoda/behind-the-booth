@@ -22,6 +22,8 @@ test('community calls preserve evidence, membership, expiry and moderation bound
  await db.exec(await readFile(new URL(intakeUpdate,dir),'utf8'));
  const hintUpdate=(await readdir(dir)).find(p=>p.endsWith('_reconcile_community_source_hints.sql'));
  await db.exec(await readFile(new URL(hintUpdate,dir),'utf8'));
+ const rechecks=(await readdir(dir)).find(p=>p.endsWith('_autonomous_community_rechecks.sql'));
+ await db.exec(await readFile(new URL(rechecks,dir),'utf8'));
  const sources=JSON.parse(await readFile(new URL('./opportunity-research/community_sources.json',import.meta.url),'utf8'));
  const now=(await db.query('select now()::text as v')).rows[0].v;
  // Match the site's application cutoff and opening-date rules in Eastern time.
@@ -43,7 +45,8 @@ test('community calls preserve evidence, membership, expiry and moderation bound
  });
  let id;
  await t.test('verified email calls publish once with unknown fees preserved',async()=>{
-  const first=await publish();id=first.id;assert.equal(first.action,'publish');assert.equal((await publish()).id,id);
+  const first=await publish();id=first.id;assert.equal(first.action,'publish');assert.equal(first.created,true);
+  const again=await publish();assert.equal(again.id,id);assert.equal(again.created,false);
   const row=(await db.query('select application_method,application_contact,booth_fee from public.vendor_opportunities where id=$1',[id])).rows[0];
   assert.equal(row.application_method,'email');assert.equal(row.application_contact,'vendors@songbird.bar');assert.equal(row.booth_fee,null);
  });
@@ -107,6 +110,27 @@ test('community calls preserve evidence, membership, expiry and moderation bound
   await db.query('update public.vendor_opportunities set automation_hold=false where id=$1',[id]);
   await db.query('update public.markets set is_hidden=true where slug=$1',[c.market_slug]);assert.equal((await publish()).action,'skipped');
   await db.query('update public.markets set is_hidden=false where slug=$1',[c.market_slug]);
+ });
+ await t.test('expired inbox evidence can be rediscovered for rechecking without claiming freshness',async()=>{
+  await db.query("update btb_private.community_discovery_inbox set last_seen=now()-interval '10 days' where opportunity_id=$1",[id]);
+  await db.query("update public.vendor_opportunities set verified_at=now()-interval '8 days' where id=$1",[id]);
+  const aged=await query('select public.btb_research_community_context() as result');
+  assert.equal(aged.leads.length,0);
+  assert.deepEqual(aged.rechecks.map(lead=>lead.opportunity_id),[id]);
+  const skipped=await publish({...result,expected_opportunity_id:'12222222-2222-2222-2222-222222222222'});
+  assert.equal(skipped.action,'skipped');
+  const renewed=await publish({...result,expected_opportunity_id:id});
+  assert.equal(renewed.id,id);assert.equal(renewed.created,false);
+  assert.equal((await query('select public.btb_research_community_context() as result')).rechecks.length,0);
+ });
+ await t.test('an explicit cutoff is stored in Eastern time and survives a recheck',async()=>{
+  const future={...c,deadline_date:opening,deadline_time_et:'23:59'};
+  assert.equal((await publish({...result,candidate:future,expected_opportunity_id:id})).id,id);
+  const viaDb=(await db.query('select (deadline at time zone $2)::text as local from public.vendor_opportunities where id=$1',[id,'America/New_York'])).rows[0].local;
+  assert.equal(viaDb,opening+' 23:59:00');
+  await publish({...result,expected_opportunity_id:id});
+  const kept=(await db.query('select (deadline at time zone $2)::text as local from public.vendor_opportunities where id=$1',[id,'America/New_York'])).rows[0].local;
+  assert.equal(kept,viaDb);
  });
  await t.test('closure cannot create a new opportunity',async()=>{
   const next=(await db.query('select (current_date+15)::text as v')).rows[0].v;

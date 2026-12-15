@@ -82,7 +82,7 @@ class DiscoveryTests(unittest.TestCase):
     raise AssertionError('Unexpected RPC '+name)
   class FakeFetcher:
    def __init__(self,limit):self.limit=limit;self.requests=0
-  with patch.object(worker,'Database',FakeDB),patch.object(worker,'discover',return_value=([],[])),patch.object(worker,'discover_triangle',return_value=(found,[],{})),patch.object(worker,'Fetcher',FakeFetcher),contextlib.redirect_stdout(io.StringIO()):
+  with patch.object(worker,'Database',FakeDB),patch('community_intake.live_venue_calls',return_value=([],[])),patch.object(worker,'discover',return_value=([],[])),patch.object(worker,'discover_triangle',return_value=(found,[],{})),patch.object(worker,'Fetcher',FakeFetcher),contextlib.redirect_stdout(io.StringIO()):
    worker.run(False)
   self.assertIn('btb_research_publish_discovery',[name for name,_ in calls])
   self.assertNotIn('btb_research_apply',[name for name,_ in calls])

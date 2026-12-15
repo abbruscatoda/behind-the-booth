@@ -772,5 +772,28 @@
     ],
     "publish": true,
     "market_url": "https://www.trianglecrc.com/all-events"
+  },
+  {
+    "key": "pimento-cheese-festival-cary",
+    "organizer": "Town of Cary and Downtown Cary Park",
+    "city": "Cary",
+    "market_name": "Pimento Cheese Festival",
+    "slug": "pimento-cheese-festival-cary",
+    "sources": ["https://downtowncarypark.com/pimento-cheese-festival-vendor-application"],
+    "instagram": [],
+    "venue_terms": ["Downtown Cary Park", "Cary, NC"],
+    "publish": true
+  },
+  {
+    "key": "spring-haven-renaissance-chapel-hill",
+    "organizer": "Spring Haven Farm",
+    "city": "Chapel Hill",
+    "market_name": "Spring Haven Renaissance Festival",
+    "slug": "spring-haven-renaissance-festival",
+    "sources": ["https://www.renfest.farm/blank", "https://www.renfest.farm/"],
+    "instagram": [],
+    "venue_terms": ["5306 Homer Ruffin Road", "Chapel Hill"],
+    "publish": true,
+    "market_url": "https://www.renfest.farm/"
   }
 ]

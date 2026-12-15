@@ -63,12 +63,16 @@ HOSTS.update({'www.theoptimistraleigh.com','www.songbird.bar','www.nomadascoffee
 HOSTS.update({'www.noracafenc.com','noracafenc.com','www.thewrightvillage.com','thewrightvillage.com',
  'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com','www.thedurham.com','thedurham.com',
  'www.trianglecrc.com'})
+HOSTS.update({'downtowncarypark.com','www.renfest.farm','tinyurl.com'})
 MAX_SOURCE_BYTES=4_000_000
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 def norm(value):return re.sub(r'[^a-z0-9]','',value.lower())
 def clean(value):return ' '.join(unescape(value).split())
 def valid_url(url):
  p=urlparse(url)
+ if p.hostname=='downtowncarypark.com' and (p.query or not re.fullmatch(r'/(?:pimento-cheese-festival-vendor-application|things-to-do/calendar/w_20\d{2}-pimento-cheese-festival)/?',p.path)):return False
+ if p.hostname=='www.renfest.farm' and (p.query or p.path not in {'/','/blank','/blank/'}):return False
+ if p.hostname=='tinyurl.com' and (p.query or p.path!='/GuestVendorFormRaleigh'):return False
  if p.hostname=='www.trianglecrc.com' and (not re.fullmatch(r'/all-events(?:/merry-makers-market[a-z0-9-]*)?/?',p.path) or p.query):return False
  if p.hostname in {'www.noracafenc.com','noracafenc.com'} and (p.path.rstrip('/') not in {'','/nora-night','/calendar','/current-events-and-updates'} or p.query):return False
  if p.hostname in {'www.thewrightvillage.com','thewrightvillage.com'} and (not re.fullmatch(r'/events(?:/[a-z0-9-]+)?/?',p.path) or p.query):return False
@@ -321,10 +325,14 @@ def verify(source_url,application_url,fetcher,now=None,expected_item=None):
  if not buttons and not closed:raise Uncertain('No active application action for this event/date')
  # Do not merge food truck applications into the artist/vendor opportunity.
  heading=' '.join(n.text() for n in card.walk() if n.tag=='a' and application_key(urljoin(source_url,n.attrs.get('href','')))==application_key(application_url))
+ if re.search(r'\b(?:klarna|financing|payment plan|ambassador|volunteer registration)\b',heading,re.I):raise Uncertain('This form is a payment or participation alternative, not the vendor application')
  if re.search(r'food trucks?',heading,re.I):raise Uncertain('Food-truck application requires a separate category-specific listing')
  app,app_hash=fetcher.get(application_url);text=app.root.text()
  from category_rules import availability_text
  status_text=availability_text(card)+' '+availability_text(app)
+ # Review and selection policies may describe a future category waitlist
+ # while the current vendor form explicitly accepts applications.
+ status_text=re.sub(r'\bmay be placed on a waitlist based on category availability\b|\breserves the right to approve, deny, waitlist, relocate, suspend, or remove\b','',status_text,flags=re.I)
  status_problem=''
  app_events=list(app.events())
  if not app_events or any(norm(e.get('organizer',{}).get('name',''))!=norm(event['organizer']['name']) or eventeny_organizer_identity(e.get('organizer',{}).get('url','')) != eventeny_organizer_identity(event['organizer'].get('url','')) for e in app_events):raise Uncertain('Application organizer account does not match the event organizer')

@@ -7,7 +7,7 @@ multi-page forms remain review-only; finding an Apply link is not verification.
 import re
 from decimal import Decimal
 from category_rules import visible_text,nodes_with_parents
-from verifier import Uncertain,clean
+from verifier import Uncertain,clean,enabled_nodes
 from form_fees import extract_amount_first_fees, extract_fee_conditions
 from published_form_metadata import public_form_sections
 
@@ -40,7 +40,7 @@ def read_public_form(doc):
   if section not in blocks:blocks.append(section)
  if not blocks:raise Uncertain('Google Form has no readable organizer descriptions or questions.')
  active=[]
- for n,parents in nodes_with_parents(doc.root):
+ for n in enabled_nodes(doc.root):
   if n.tag=='button' or n.attrs.get('role')=='button' or (n.tag=='input' and n.attrs.get('type')=='submit'):
    label=clean(visible_text(n) or n.attrs.get('value',''))
    if label.lower() in {'submit','next'}:active.append(label.lower())

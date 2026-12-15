@@ -22,7 +22,7 @@ def google_form_identity(url):
 
 def resolve_shortcut(shortcut,fetcher):
  """Inspect the terminal redirect even when Google returns 401 to a bot."""
- if not valid_url(shortcut) or urlparse(shortcut).hostname!='forms.gle':return None
+ if not valid_url(shortcut) or (urlparse(shortcut).hostname!='forms.gle' and shortcut!='https://tinyurl.com/GuestVendorFormRaleigh'):return None
  if getattr(fetcher,'requests',0)>=getattr(fetcher,'limit',100000)-RESERVE_REQUESTS:return None
  # Use the same redirect-restricted opener as the regular fetcher.
  fetcher.requests+=1
