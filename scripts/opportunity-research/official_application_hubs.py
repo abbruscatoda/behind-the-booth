@@ -1,7 +1,9 @@
 """Refresh published intake from organizer application hubs with exact event binding."""
 from datetime import date
+from hashlib import sha256
 import json
 import re
+from urllib.error import HTTPError
 from urllib.parse import urljoin
 
 from category_rules import visible_text
@@ -14,6 +16,7 @@ from verifier import Uncertain, enabled_nodes, norm, source_error, valid_url
 BREWGALOO = 'https://shoplocalraleigh.org/brewgaloo/'
 KEPT = 'https://thepatchworkmarket.com/applytobeavendor/'
 HUMMINGBIRD = 'https://hummingbirdmarketnc.com/vend'
+HUMMINGBIRD_CALENDAR = 'https://hummingbirdmarketnc.com/markets'
 LINKTREE = 'https://linktr.ee/hummingbirdmarketnc'
 POLICY = 'official-application-hub-status-v1'
 
@@ -80,47 +83,85 @@ def kept(item, source, application, now):
     return 'open', f'KEPT names {edition} as the current intake and lists the exact event and application deadline.'
 
 
-def hummingbird(item, source, application, now, fetcher):
+def temporarily_unavailable(fetcher, url):
+    try:
+        return fetcher.get(url)
+    except HTTPError as error:
+        if error.code not in (401, 403, 429, 500, 502, 503, 504):
+            raise
+    except (ConnectionError, TimeoutError):
+        pass
+    return None, None
+
+
+def hummingbird(item, fetcher):
     day = date.fromisoformat(item['starts_on'])
-    text = visible_text(source.root)
-    if not re.search(rf'\bVendor applications for [A-Za-z]+ {day.year} are OPEN\b', text, re.I):
-        raise Uncertain('The organizer has no current open intake statement for this season.')
-    if LINKTREE not in source.root.links(HUMMINGBIRD):
-        raise Uncertain('The official vendor page no longer links its public application hub.')
-    hub, _ = fetcher.get(LINKTREE)
-    links = public_links(hub, LINKTREE, re.compile(r'vendor application', re.I))
-    if not any(google_form_identity(url) == google_form_identity(item['application_url']) for url in links):
-        raise Uncertain('The organizer link hub no longer lists this vendor form.')
     title, venue = {
         'hummingbird-bird-market': ('Bird Market', 'Sneaky Penguin Brewing'),
         'hummingbird-turtlefest': ('TurtleFest', 'Durham Central Park'),
     }[item['market_slug']]
-    intake = visible_text(application.root)
-    facts = read_public_form(application)
-    if facts['closed']:
-        return 'closed', f'The current organizer-linked {title} vendor form explicitly says intake is closed.'
-    if (norm(title) not in norm(intake[:450]) or norm(venue) not in norm(intake[:1100])
-            or str(day.year) not in intake[:1100] or not mentions_day(intake[:1100], day)):
-        raise Uncertain('The linked form no longer confirms the matching market date and venue.')
-    cutoff = re.search(r'\bapplication closes:\s*' + DAY, intake, re.I)
-    if not cutoff or date_match(cutoff).isoformat() != item['deadline_date']:
-        raise Uncertain('The current form cutoff could not be matched to the published listing.')
-    return 'open', f'Hummingbird Market declares the season open and links the {title} form with the exact venue, date and cutoff.'
+    source, source_hash = temporarily_unavailable(fetcher, HUMMINGBIRD)
+    if source is not None:
+        text = visible_text(source.root)
+        if not re.search(rf'\bVendor applications for [A-Za-z]+ {day.year} are OPEN\b', text, re.I):
+            raise Uncertain('The organizer has no current open intake statement for this season.')
+        if LINKTREE not in source.root.links(HUMMINGBIRD):
+            raise Uncertain('The official vendor page no longer links its public application hub.')
+
+    hub, hub_hash = temporarily_unavailable(fetcher, LINKTREE)
+    if hub is not None:
+        links = public_links(hub, LINKTREE, re.compile(r'vendor application', re.I))
+        form_id = google_form_identity(item['application_url'])
+        if not form_id or not any(google_form_identity(url) == form_id for url in links):
+            raise Uncertain('The organizer link hub no longer lists this vendor form.')
+
+    application, application_hash = temporarily_unavailable(fetcher, item['application_url'])
+    if application is not None:
+        intake = visible_text(application.root)
+        facts = read_public_form(application)
+        if facts['closed'] and hub is not None:
+            return 'closed', f'The current organizer-linked {title} vendor form explicitly says intake is closed.', hub_hash, application_hash
+        if (norm(title) not in norm(intake[:450]) or norm(venue) not in norm(intake[:1100])
+                or str(day.year) not in intake[:1100] or not mentions_day(intake[:1100], day)
+                or facts['closed'] or CLOSED.search(intake)):
+            raise Uncertain('The linked form no longer confirms open intake for the matching market date and venue.')
+        cutoff = re.search(r'\bapplication closes:\s*' + DAY, intake, re.I)
+        if not cutoff or date_match(cutoff).isoformat() != item['deadline_date']:
+            raise Uncertain('The current form cutoff could not be matched to the published listing.')
+
+    if hub is not None and application is not None:
+        evidence = f'The organizer application hub links the {title} vendor form with its exact venue, date and cutoff.'
+        return 'open', evidence, source_hash or hub_hash, application_hash
+
+    if source is None or (hub is None and application is None):
+        raise Uncertain('The organizer could not corroborate intake through two current public sources.')
+    calendar, calendar_hash = fetcher.get(HUMMINGBIRD_CALENDAR)
+    upcoming = re.split(r'\bpast events\b', visible_text(calendar.root), maxsplit=1, flags=re.I)[0]
+    occurrence = rf'{day:%m/%d/%Y}\s+[^.!?]{{0,100}}{re.escape(venue)}\b'
+    if not re.search(occurrence, upcoming, re.I):
+        raise Uncertain('The organizer calendar does not confirm the same dated venue.')
+    if application is None:
+        evidence = f'Hummingbird declares applications open, and its calendar and linked vendor application identify the dated {title} market.'
+    else:
+        evidence = f'Hummingbird declares applications open, and its calendar and vendor form confirm the exact {title} date and venue.'
+    combined_hash = sha256((source_hash + calendar_hash).encode()).hexdigest()
+    return 'open', evidence, combined_hash, application_hash or hub_hash
 
 
 def verify_hub(item, fetcher, now):
-    source, source_hash = fetcher.get(item['source_url'])
-    application, application_hash = fetcher.get(item['application_url'])
-    if item['source_url'] == BREWGALOO:
-        status, explanation = brewgaloo(item, source, application, now)
-    elif item['source_url'] == KEPT:
-        status, explanation = kept(item, source, application, now)
-    elif item['source_url'] == HUMMINGBIRD:
-        status, explanation = hummingbird(item, source, application, now, fetcher)
+    if item['source_url'] == HUMMINGBIRD:
+        status, explanation, source_hash, application_hash = hummingbird(item, fetcher)
     else:
-        raise Uncertain('No reviewed application hub verifier for this source.')
-    if status == 'open' and CLOSED.search(visible_text(application.root)):
-        raise Uncertain('The application page contains conflicting closure wording.')
+        source, source_hash = fetcher.get(item['source_url'])
+        application, application_hash = fetcher.get(item['application_url'])
+        if item['source_url'] == BREWGALOO:
+            status, explanation = brewgaloo(item, source, application, now)
+        elif item['source_url'] == KEPT:
+            status, explanation = kept(item, source, application, now)
+        else:
+            raise Uncertain('No reviewed application hub verifier for this source.')
+        if CLOSED.search(visible_text(application.root)):
+            raise Uncertain('The application page contains conflicting closure wording.')
     return {
         'policy': POLICY, 'id': item['id'], 'expected_updated_at': item['updated_at'],
         'checked_at': now.isoformat(), 'source_url': item['source_url'], 'application_url': item['application_url'],

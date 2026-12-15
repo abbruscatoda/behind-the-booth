@@ -6,12 +6,13 @@ import io
 import json
 from unittest import TestCase
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import community_discovery as community
 from community_intake import PIMENTO, SPRING_HAVEN, live_venue_calls
 from community_recheck import ccs_choice, form_receipts, recheck_community_call
 from discovery import reviewed_event_urls
-from official_application_hubs import KEPT, verify_hub
+from official_application_hubs import HUMMINGBIRD, HUMMINGBIRD_CALENDAR, KEPT, LINKTREE, verify_hub
 from run import ResearchRPCError
 from sync_sources import publish_batch
 from verifier import Document, Uncertain, valid_url
@@ -114,6 +115,30 @@ class AutonomousIntakeTests(TestCase):
         for change in ({'title':'KEPT Vintage Market — Cosmic'},{'starts_on':'2027-02-15'}):
             with self.assertRaises(Uncertain):
                 verify_hub({**base,**change},web,NOW)
+
+    def test_hummingbird_checks_exact_calendar_when_one_application_source_is_unavailable(self):
+        app='https://docs.google.com/forms/d/e/'+'a'*30+'/viewform'
+        item={'id':'fixture','updated_at':NOW.isoformat(),'source_url':HUMMINGBIRD,'application_url':app,
+              'title':'Hummingbird Bird Market','starts_on':'2027-04-10','ends_on':'2027-04-10',
+              'deadline_date':'2027-01-15','market_slug':'hummingbird-bird-market'}
+        pages={
+            HUMMINGBIRD: f'<p>Vendor applications for spring 2027 are OPEN!</p><a href="{LINKTREE}">Apply here</a>',
+            LINKTREE: f'<a href="{app}?usp=publish-editor">Bird Market Vendor Application</a>',
+            HUMMINGBIRD_CALENDAR:'<h3>04/10/2027</h3><h4>The Bird Market with Sneaky Penguin Brewing</h4>',
+        }
+        class WithBlockedForm(Pages):
+            def get(self, url):
+                if url==app:
+                    raise HTTPError(url,403,'Forbidden',{},None)
+                return super().get(url)
+        self.assertEqual(verify_hub(item,WithBlockedForm(pages),NOW)['availability'],'open')
+        for replacement in ({
+            HUMMINGBIRD_CALENDAR:pages[HUMMINGBIRD_CALENDAR].replace('04/10','04/11'),
+        },{
+            LINKTREE:'<p>No current Bird Market application listed</p>',
+        }):
+            with self.assertRaises(Uncertain):
+                verify_hub(item,WithBlockedForm({**pages,**replacement}),NOW)
 
     def test_zapp_refreshes_the_exact_show_and_never_uses_a_different_application(self):
         url='https://www.zapplication.org/event-info.php?ID=15072'
