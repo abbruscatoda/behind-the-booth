@@ -3,17 +3,23 @@ from datetime import datetime
 import json
 import re
 from urllib.parse import parse_qs, urljoin, urlparse
+from zoneinfo import ZoneInfo
 
 from category_rules import availability_text, visible_text
 from community_discovery import CALL, CLOSED, SOURCES, date_attested, official_url, verify_research_lead
-from community_intake import published_receipt
+from community_intake import DAY, date_match, published_receipt
 from google_forms import read_public_form
 from lead_reconciliation import google_form_identity, resolve_shortcut
-from verifier import (Document, Uncertain, canonical_application, canonical_event, clean, enabled_nodes,
-                      norm, validate_event, verify)
+from verifier import (Document, LGL_FORM_PATH, Uncertain, canonical_application, canonical_event, clean,
+                      enabled_nodes, norm, valid_url, validate_event, verify)
 
 CCS_KEY = 'ccs-raleigh-sumner'
 APP_LINK_TERMS = re.compile(r'vendor|apply|application|vending|wait\s*list', re.I)
+SHAKORI_EXHIBITOR_ROLES = {
+    'Advocacy Booth Application': r'non[- ]?profit (?:company|booth)',
+    'Healing Arts Application': r'healing arts practitioners',
+    'WellnessWay Application': r'wellness vendors?',
+}
 
 
 def ccs_choice(doc, title, starts, ends):
@@ -130,6 +136,11 @@ def eventeny_receipts(proposal, source, event_url, app_url, fetcher, now):
                                       addr.get('addressLocality',''), addr.get('addressRegion','')] if s)
     text = f"{title}. {proposal['starts_on']} to {proposal['ends_on']}. {venue}. {card} Links: {app_url}"
     app_text = availability_text(form)
+    if source['key'] == 'shakori-hills-pittsboro' and any(
+            norm(proposal['title']).endswith(norm(name)) and re.search(r'\b' + audience + r'\b', card, re.I)
+            for name, audience in SHAKORI_EXHIBITOR_ROLES.items()):
+        # The dated card names the specific practitioner or nonprofit booth.
+        app_text = 'Vendor application: ' + proposal['title'] + '. ' + app_text
     if got.get('deadline'):
         proposal['deadline_date'] = got['deadline'][:10]
         app_text = 'Application cutoff date: ' + proposal['deadline_date'] + '. ' + app_text
@@ -180,6 +191,80 @@ def zapp_receipts(proposal, source, url, doc, now):
                               form_state='accepting' if apply_label == 'Apply to this Show' else 'closed')]
 
 
+
+def athena_receipts(proposal, event_url, app_url, fetcher, now):
+    event, _ = fetcher.get(event_url)
+    page, _ = fetcher.get(app_url)
+    if app_url not in event.root.links(event_url):
+        raise Uncertain('The current conference page does not link its vendor application.')
+    page_text = visible_text(page.root)
+    page_dates = page_text + ' ' + ' '.join(n.attrs.get('alt', '') for n in enabled_nodes(page.root) if n.tag == 'img')
+    if (norm(proposal['title']) not in norm(page_text)
+            or not all(date_attested(proposal[day], page_dates) for day in ('starts_on', 'ends_on'))):
+        raise Uncertain('The organizer form page does not confirm the current conference date.')
+
+    links = {url for url in page.root.links(app_url) if urlparse(url).hostname == 'secure.lglforms.com' and valid_url(url)}
+    if len(links) != 1:
+        raise Uncertain('The reviewed application page must link one public vendor form.')
+    form_url = links.pop()
+    doc, _ = fetcher.get(form_url)
+    form_id = LGL_FORM_PATH.fullmatch(urlparse(form_url).path)[1]
+    form = next((n for n in enabled_nodes(doc.root)
+                 if n.tag == 'form' and n.attrs.get('action') == '/form_engine/' + form_id), None)
+    if form is None or not any(
+            n.tag in ('input', 'button') and n.attrs.get('type') == 'submit' for n in enabled_nodes(form)):
+        raise Uncertain('The hosted vendor form does not have an enabled submission control.')
+    if not re.search(r'\bvendor (?:information|booth|table)\b', visible_text(form), re.I):
+        raise Uncertain('The linked form is for a different audience.')
+    cutoff = re.search(r'\bapply by\s+' + DAY, page_text, re.I)
+    if not cutoff:
+        raise Uncertain('The organizer no longer publishes an exact vendor cutoff date.')
+    proposal['deadline_date'] = date_match(cutoff).isoformat()
+    fee = re.search(r'\$([0-9]+(?:\.[0-9]{1,2})?)\s+vendor booth fee', page_text, re.I)
+    if fee:
+        proposal['booth_fee'] = float(fee[1])
+    return [
+        published_receipt(event_url, 'event', visible_text(event.root), now),
+        published_receipt(app_url, 'application', page_dates + ' Linked vendor form: ' + form_url, now,
+                          form_state='accepting'),
+    ]
+
+
+def cary_quilting_receipts(proposal, url, fetcher, now):
+    doc, _ = fetcher.get(url)
+    text = visible_text(doc.root)
+    current = re.search(r'\bour next handmade market is\s+' + DAY, text, re.I)
+    if not current or date_match(current).isoformat() != proposal['starts_on'] or proposal['starts_on'] != proposal['ends_on']:
+        raise Uncertain('The current Handmade Market notice has a different event date.')
+    event = published_receipt(url, 'event', text, now)
+    opening = re.search(r'\bvendor applications? (?:will )?open on\s+' + DAY, text, re.I)
+    if opening:
+        opens = date_match(opening)
+        if opens > now.astimezone(ZoneInfo('America/New_York')).date():
+            proposal['opens_on'] = opens.isoformat()
+            notice = proposal['title'] + '. Vendor application notice: ' + opening[0]
+            return [event, published_receipt(url, 'opening', notice, now)]
+
+    linked = {urljoin(url, n.attrs['href']) for n in enabled_nodes(doc.root)
+              if n.tag == 'a' and n.attrs.get('href') and APP_LINK_TERMS.search(n.text())}
+    forms = {target for target in linked if valid_url(target)
+             and (google_form_identity(target) or urlparse(target).hostname == 'forms.gle')}
+    if len(forms) != 1:
+        raise Uncertain('The current Handmade Market notice does not identify a single linked application.')
+    target = forms.pop()
+    form, _ = fetcher.get(target)
+    body = visible_text(form.root)
+    facts = read_public_form(form)
+    if (not re.search(r'\bhandmade market\b', body, re.I) or not date_attested(proposal['starts_on'], body)
+            or (not facts['closed'] and not facts['complete'])):
+        raise Uncertain('The linked form does not confirm current intake for this exact Handmade Market.')
+    intake = proposal['title'] + '. Vendor application. ' + body
+    if facts['closed']:
+        intake += ' Vendor applications closed.'
+    return [event, published_receipt(target, 'application', intake, now,
+                                    form_state='closed' if facts['closed'] else 'accepting')]
+
+
 def recheck_community_call(lead, fetcher, now):
     source = SOURCES.get(lead.get('source_key'))
     previous = lead.get('proposal') or {}
@@ -190,7 +275,11 @@ def recheck_community_call(lead, fetcher, now):
     proposal = {field: previous[field] for field in ('title','venue','starts_on','ends_on','application_url')}
     proposal['application_method'] = 'form'
     app_url = proposal['application_url']
-    if canonical_event(source_url) and canonical_application(app_url):
+    if source['key'] == 'athena-sas-cary' and (source_url, app_url) == tuple(source['sources']):
+        receipts = athena_receipts(proposal, source_url, app_url, fetcher, now)
+    elif source['key'] == 'cary-quilting-handmade-market' and source_url == app_url == source['market_url']:
+        receipts = cary_quilting_receipts(proposal, source_url, fetcher, now)
+    elif canonical_event(source_url) and canonical_application(app_url):
         receipts = eventeny_receipts(proposal, source, source_url, canonical_application(app_url), fetcher, now)
     elif app_url == source_url and urlparse(app_url).hostname == 'www.zapplication.org':
         doc, _ = fetcher.get(app_url)

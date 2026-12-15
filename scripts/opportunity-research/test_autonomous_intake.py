@@ -13,7 +13,7 @@ from community_recheck import ccs_choice, recheck_community_call
 from discovery import reviewed_event_urls
 from run import ResearchRPCError
 from sync_sources import publish_batch
-from verifier import Document, Uncertain
+from verifier import Document, Uncertain, valid_url
 
 NOW = datetime(2026,12,15,15,tzinfo=timezone.utc)
 PIMENTO_EVENT = 'https://downtowncarypark.com/things-to-do/calendar/w_2027-pimento-cheese-festival'
@@ -91,6 +91,69 @@ class AutonomousIntakeTests(TestCase):
         self.assertEqual((ready['candidate']['availability'],ready['expected_opportunity_id']),('open','existing-row'))
         with self.assertRaises(Uncertain):
             recheck_community_call(lead,Pages({url:html.replace('applyingTo=15072','applyingTo=15073')}),NOW)
+
+    def test_athena_requires_the_linked_public_exhibitor_form_and_active_submit(self):
+        source = community.SOURCES['athena-sas-cary']
+        event_url, application_url = source['sources']
+        token = 'A' * 22
+        hosted = 'https://secure.lglforms.com/form_engine/s/' + token
+        title = '2027 ATHENA Leadership Conference & Awards'
+        proposal = {'title':title,'venue':'SAS Campus, Cary','starts_on':'2027-03-18',
+                    'ends_on':'2027-03-18','application_url':application_url}
+        payload = {'source_key':source['key'],'source_url':event_url,'opportunity_id':'existing-athena','proposal':proposal}
+        form = f'<form method="post" action="/form_engine/{token}"><h2>Vendor Information</h2><input type="submit" value="Submit"></form>'
+        pages = {
+            event_url: f'<h1>{title}</h1><p>March 18, 2027, SAS Campus, Cary.</p><a href="{application_url}">Apply as a vendor</a>',
+            application_url: f'<h1>{title}: Vendor Application</h1><img alt="March 18, 2027"><p>$250 Vendor booth fee. Apply by December 31, 2026.</p><noscript><a href="{hosted}">Open the vendor form</a></noscript>',
+            hosted: form,
+        }
+        actual = recheck_community_call(payload,Pages(pages),NOW)['candidate']
+        self.assertEqual((actual['availability'],actual['deadline_date'],actual['booth_fee']),('open','2026-12-31',250))
+        self.assertTrue(valid_url(hosted))
+        self.assertFalse(valid_url(hosted + '.js'))
+        for html in (form.replace('Vendor Information','Registration'),form.replace('type="submit"','disabled type="submit"')):
+            with self.assertRaises(Uncertain):
+                recheck_community_call(payload,Pages({**pages,hosted:html}),NOW)
+
+    def test_cary_quilting_keeps_its_opening_date_and_requires_a_live_form_afterward(self):
+        source = community.SOURCES['cary-quilting-handmade-market']
+        url = source['market_url']
+        title = source['market_name']
+        proposal = {'title':title,'venue':'935 N Harrison Ave, Cary','starts_on':'2027-10-02',
+                    'ends_on':'2027-10-02','application_url':url}
+        payload = {'source_key':source['key'],'source_url':url,'opportunity_id':'existing-quilting','proposal':proposal}
+        event = f'<h1>{title}</h1><p>Our next Handmade Market is October 2, 2027.</p><p>935 N Harrison Ave, Cary, NC.</p>'
+        notice = event + '<p>Vendor applications will open on March 1, 2027 here.</p>'
+        candidate = recheck_community_call(payload,Pages({url:notice}),NOW)['candidate']
+        self.assertEqual((candidate['availability'],candidate['opens_on']),('announced','2027-03-01'))
+        after_opening = datetime(2027,3,1,15,tzinfo=timezone.utc)
+        with self.assertRaises(Uncertain):
+            recheck_community_call(payload,Pages({url:notice}),after_opening)
+        target = 'https://forms.gle/FreshVendorApplication'
+        pages = {url:event + f'<a href="{target}">Vendor application</a>',
+                 target:f'<h1>{title} Vendor Application, October 2, 2027</h1><div role="button">Submit</div>'}
+        self.assertEqual(recheck_community_call(payload,Pages(pages),after_opening)['candidate']['availability'],'open')
+        with self.assertRaises(Uncertain):
+            recheck_community_call(payload,Pages({**pages,target:pages[target].replace('October 2','October 3')}),after_opening)
+
+    def test_shakori_exhibitor_route_requires_current_audience_on_the_matching_card(self):
+        source = community.SOURCES['shakori-hills-pittsboro']
+        event_url, application_url = source['sources'][0], source['sources'][4]
+        title = 'Spring 27 Advocacy Booth Application'
+        event_metadata = {'name':'Spring 2027 Shakori Hills GrassRoots Festival of Music & Dance',
+                          'startDate':'2027-05-06T09:00:00-04:00','endDate':'2027-05-09T21:00:00-04:00',
+                          'location':{'name':'Shakori Hills','address':{'addressLocality':'Pittsboro','addressRegion':'NC'}},
+                          'eventStatus':'https://schema.org/EventScheduled',
+                          'organizer':{'name':source['organizer'],'url':'https://www.eventeny.com/company/?c=1987'}}
+        event = '<script type="application/ld+json">' + json.dumps(event_metadata) + '</script>'
+        card = f'<div class="app-card"><a href="{application_url}">{title}</a><p>Nonprofit booth assignments.</p><a href="{application_url}">Apply now</a></div>'
+        form = f'{event}<h1>{title}</h1><p>Deadline: Apr 08, 2027 12:00 am (GMT-04:00) Eastern Time</p><a href="/start">Start Application</a>'
+        proposal = {'title':title,'venue':'Shakori Hills, Pittsboro','starts_on':'2027-05-06',
+                    'ends_on':'2027-05-09','application_url':application_url}
+        payload = {'source_key':source['key'],'source_url':event_url,'opportunity_id':'existing-booth','proposal':proposal}
+        self.assertEqual(recheck_community_call(payload,Pages({event_url:event+card,application_url:form}),NOW)['candidate']['availability'],'open')
+        with self.assertRaises(Uncertain):
+            recheck_community_call(payload,Pages({event_url:event+card.replace('Nonprofit booth','Volunteer'),application_url:form}),NOW)
 
     def test_due_inbox_listing_gets_fresh_receipts_without_using_old_text(self):
         lead={'id':'row','source_key':'songbird-raleigh','proposal':{'application_url':'https://example.com/','starts_on':'2027-01-09'}}

@@ -63,7 +63,8 @@ HOSTS.update({'www.theoptimistraleigh.com','www.songbird.bar','www.nomadascoffee
 HOSTS.update({'www.noracafenc.com','noracafenc.com','www.thewrightvillage.com','thewrightvillage.com',
  'www.sneakypenguinbrewing.com','sneakypenguinbrewing.com','www.thedurham.com','thedurham.com',
  'www.trianglecrc.com'})
-HOSTS.update({'downtowncarypark.com','www.renfest.farm','tinyurl.com'})
+HOSTS.update({'downtowncarypark.com','www.renfest.farm','tinyurl.com','secure.lglforms.com'})
+LGL_FORM_PATH=re.compile(r'/form_engine/s/([A-Za-z0-9_-]{20,40})')
 MAX_SOURCE_BYTES=4_000_000
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 def norm(value):return re.sub(r'[^a-z0-9]','',value.lower())
@@ -72,6 +73,7 @@ def valid_url(url):
  p=urlparse(url)
  if p.hostname=='downtowncarypark.com' and (p.query or not re.fullmatch(r'/(?:pimento-cheese-festival-vendor-application|things-to-do/calendar/w_20\d{2}-pimento-cheese-festival)/?',p.path)):return False
  if p.hostname=='www.renfest.farm' and (p.query or p.path not in {'/','/blank','/blank/'}):return False
+ if p.hostname=='secure.lglforms.com' and (p.query or not LGL_FORM_PATH.fullmatch(p.path)):return False
  if p.hostname=='tinyurl.com' and (p.query or p.path!='/GuestVendorFormRaleigh'):return False
  if p.hostname=='www.trianglecrc.com' and (not re.fullmatch(r'/all-events(?:/merry-makers-market[a-z0-9-]*)?/?',p.path) or p.query):return False
  if p.hostname in {'www.noracafenc.com','noracafenc.com'} and (p.path.rstrip('/') not in {'','/nora-night','/calendar','/current-events-and-updates'} or p.query):return False
