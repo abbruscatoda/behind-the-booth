@@ -3,7 +3,7 @@ import argparse
 import json
 from collections import Counter
 from datetime import datetime, timezone
-from run import Database, ResearchRPCError, register_discovery_sources
+from run import Database, ResearchRPCError, existing_result, register_discovery_sources
 from independent_markets import monitoring_leads,discover_independent
 from community_discovery import WATCHLIST,research_inbox
 
@@ -49,9 +49,27 @@ def publish_reviewed_sources(db):
  known={(canonical_application(x['application_url']) or x['application_url'],x['starts_on']) for x in context['items']}
  urls,profile_failures=reviewed_event_urls(fetcher,today)
  events=verify_event_urls(urls,fetcher,today,known)
+ counts=Counter()
+ for item in context['items']:
+  # A previously staged row visible as Needs rechecking requires a fresh,
+  # versioned verification before it can move into the open results.
+  if (item.get('verification_policy')!='triangle-eventeny-auto-v1' or item.get('availability')!='needs_recheck'
+      or item.get('publication')!='published' or item.get('automation_hold') or item['ends_on']<today.date().isoformat()):continue
+  try:
+   result=existing_result(item,{},fetcher,today)
+   if result['decision'] not in {'publish','closed'}:continue
+   outcome=db.rpc('btb_research_apply',{'p_id':item['id'],'p_expected_updated_at':item['updated_at'],'p_result':result})
+  except (OSError,ValueError):continue
+  except ResearchRPCError as error:
+   if error.code not in {'22023','23505','23514'}:raise
+   outcome={'action':'evidence_rejected','reason':str(error)}
+  action=outcome['action']
+  counts[action]+=1
+  if action=='publish':counts['reverified_opportunities']+=1
+  print(json.dumps({'title':item['title'],'starts_on':item['starts_on'],'action':action,
+                    'reason':outcome.get('reason'),'id':outcome.get('id')},ensure_ascii=False))
  community,community_stats=research_inbox(db,today,fetcher=fetcher)
  community={(x['candidate']['application_url'],x['candidate']['starts_on']):x for x in community+direct}
- counts=Counter()
  publish_batch(db,'btb_research_publish_community_call',community.values(),counts)
  publish_batch(db,'btb_research_publish_discovery',(r for k,r in events.items() if k not in community),counts)
  print(json.dumps({'reviewed_sources':dict(counts),'requests':fetcher.requests,'community':community_stats,

@@ -111,5 +111,70 @@ register_discovery_sources(Capture(), [])
   assert.equal(clean.approved_sources,1);
   assert.deepEqual((await registryRows()).filter(r=>r.active).map(r=>r.source_url),[venue.source_url]);
  });
+ await t.test('verified vendor intake is visible immediately after promotion from draft', async () => {
+  await db.exec(`
+   CREATE TABLE btb_private.opportunity_research_quality(
+    opportunity_id uuid PRIMARY KEY, report jsonb, updated_at timestamptz DEFAULT now()
+   );
+   CREATE FUNCTION btb_private.validate_worker_categories(jsonb,timestamptz) RETURNS jsonb
+    LANGUAGE sql AS $$SELECT '{}'::jsonb$$;
+   CREATE FUNCTION btb_private.validate_research_quality(jsonb,jsonb,timestamptz) RETURNS jsonb
+    LANGUAGE sql AS $$SELECT '{"fields":{"identity":{"status":"confirmed"},"availability":{"status":"confirmed"},"deadline":{"status":"confirmed"}}}'::jsonb$$;
+   CREATE FUNCTION public.btb_stage_opportunity(candidate jsonb) RETURNS uuid LANGUAGE sql AS $$
+    INSERT INTO public.vendor_opportunities(
+     title,application_url,source_url,starts_on,ends_on,deadline,publication,availability,verified_at
+    ) VALUES (
+     candidate->>'title',candidate->>'application_url',candidate->>'source_url',
+     (candidate->>'starts_on')::date,(candidate->>'ends_on')::date,(candidate->>'deadline')::timestamptz,
+     'draft','needs_recheck',NULL
+    ) RETURNING id
+   $$;
+   CREATE FUNCTION public.btb_research_apply(uuid,jsonb,timestamptz) RETURNS jsonb LANGUAGE plpgsql AS $$
+   DECLARE
+    item public.vendor_opportunities;
+    market public.markets;
+   BEGIN
+    select m.* into market from public.markets m where m.id=item.market_id and not m.is_sample;
+    RETURN to_jsonb(market);
+   END $$;
+  `);
+  const researchSql = new URL('./opportunity-research/sql/',import.meta.url);
+  const eventenySql = await readFile(new URL('20261118_verified_triangle_auto_publish.sql',researchSql),'utf8');
+  await db.exec(eventenySql.split('-- Include the existing listing')[0]);
+  await db.exec(await readFile(new URL('20261118_verified_public_form_auto_publish.sql',researchSql),'utf8'));
+
+  const name = migrations.find(path => path.endsWith('_publish_verified_availability.sql'));
+  const migration = await readFile(new URL(name,root),'utf8');
+  await db.exec(migration);
+  await db.exec(migration);
+
+  const shared = {
+   title:'Reviewed Triangle vendor market', organizer:'Reviewed organizer', city:'Raleigh',
+   state:'NC', venue:'Raleigh event venue', market_slug:null, starts_on:day,
+   ends_on:day, deadline:new Date(new Date(now).getTime() + 2 * 86400000).toISOString(), categories:[]
+  };
+  const receipt = {
+   decision:'publish', checked_at:now, source_hash:'a'.repeat(64), application_hash:'b'.repeat(64),
+   evidence:'The organizer and application confirm the event date and current vendor intake.'
+  };
+  const eventeny = await value('select public.btb_research_publish_discovery($1) as result',[{
+   ...receipt, policy:'triangle-eventeny-auto-v1',
+   candidate:{...shared, availability:'limited', source_url:'https://www.eventeny.com/events/reviewed-market-2100/',
+    application_url:'https://www.eventeny.com/events/vendor/?id=50002'}
+  }]);
+  const form = await value('select public.btb_research_publish_form($1) as result',[{
+   ...receipt, policy:'triangle-form-auto-v1', form_complete:true, form_readable:true,
+   candidate:{...shared, title:'Reviewed Triangle craft fair', availability:'open',
+    source_url:'https://www.trianglepopup.com/applications', application_url:'https://form.jotform.com/1234567890'}
+  }]);
+  for (const [outcome,status] of [[eventeny,'limited'],[form,'open']]) {
+   assert.equal(outcome.action,'publish');
+   const [row] = (await db.query(`
+    SELECT publication, review_state, btb_opportunity_state(availability,deadline,verified_at,ends_on) AS status
+    FROM public.vendor_opportunities WHERE id=$1
+   `,[outcome.id])).rows;
+   assert.deepEqual(row,{publication:'published',review_state:'verified',status});
+  }
+ });
  await db.close();
 });

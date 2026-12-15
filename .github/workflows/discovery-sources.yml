@@ -15,6 +15,7 @@ on:
       - 'supabase/migrations/*community_vendor_discovery.sql'
       - 'supabase/migrations/*community_verified_intake.sql'
       - 'supabase/migrations/*autonomous_community_rechecks.sql'
+      - 'supabase/migrations/*publish_verified_availability.sql'
       - 'scripts/opportunity-research/run.py'
       - 'scripts/opportunity-research/sync_sources.py'
       - 'scripts/opportunity-research/independent_markets.py'
