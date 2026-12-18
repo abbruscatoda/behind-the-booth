@@ -795,5 +795,17 @@
     "venue_terms": ["5306 Homer Ruffin Road", "Chapel Hill"],
     "publish": true,
     "market_url": "https://www.renfest.farm/"
+  },
+  {
+    "key": "oak-ink-zin-winery",
+    "organizer": "Oak & Ink Bookish Boutiques",
+    "city": "Garner",
+    "market_name": "Oak & Ink at Zin Winery",
+    "slug": "oak-and-ink-zin-winery-book-fair",
+    "sources": ["https://linktr.ee/oakandinknc", "https://docs.google.com/forms/d/e/1FAIpQLSehLVukzBr74gwHq16HvtLGH8ej3h_Da-Ulnry3XKwe7gJfFw/viewform"],
+    "instagram": ["oakandink_bookish"],
+    "venue_terms": ["Zin Winery", "104 Rand Mill Rd"],
+    "publish": true,
+    "market_url": "https://linktr.ee/oakandinknc"
   }
 ]
