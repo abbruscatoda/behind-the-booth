@@ -229,7 +229,7 @@ def run(dry_run=False, *, recheck_only=False):
   found={};form_probe=None
   if not recheck_only:
    # Community sources have a separate request budget and a private primary-source inbox.
-   from community_discovery import WATCHLIST,research_inbox,website_hints
+   from community_discovery import research_inbox,sync_community_sources,website_hints
    from community_intake import live_venue_calls
    community_fetcher=Fetcher(limit=96)
    community_results,live_notes=live_venue_calls(community_fetcher,now)
@@ -240,8 +240,7 @@ def run(dry_run=False, *, recheck_only=False):
     community_results.extend(ccs_results)
     community_stats.update(ccs_verified=len(ccs_results),ccs_unconfirmed=ccs_notes)
    if not dry_run:
-    synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
-    if not synced.get('paused') and synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
+    sync_community_sources(db)
     inbox,inbox_stats=research_inbox(db,now,fetcher=community_fetcher)
     # Direct live reads win over simultaneous companion proposals for the
     # same organizer, application and occurrence.

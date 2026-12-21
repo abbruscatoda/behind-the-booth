@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {PGlite} from '@electric-sql/pglite';
 
 test('community calls preserve evidence, membership, expiry and moderation boundaries',async t=>{
@@ -24,7 +26,8 @@ test('community calls preserve evidence, membership, expiry and moderation bound
  await db.exec(await readFile(new URL(hintUpdate,dir),'utf8'));
  const rechecks=(await readdir(dir)).find(p=>p.endsWith('_autonomous_community_rechecks.sql'));
  await db.exec(await readFile(new URL(rechecks,dir),'utf8'));
- const sources=JSON.parse(await readFile(new URL('./opportunity-research/community_sources.json',import.meta.url),'utf8'));
+ const registryCheck=fileURLToPath(new URL('./opportunity-research/community_discovery.py',import.meta.url));
+ const sources=JSON.parse(execFileSync('python3',[registryCheck,'--worker-json'],{encoding:'utf8'}));
  const now=(await db.query('select now()::text as v')).rows[0].v;
  // Match the site's application cutoff and opening-date rules in Eastern time.
  const localDateSql="(now() at time zone 'America/New_York')::date";

@@ -9,10 +9,44 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import urlparse, urljoin
 import hashlib, json, re
-from verifier import Uncertain, norm, source_error
+from verifier import Uncertain, norm, source_error, valid_url
 
-WATCHLIST=json.loads(Path(__file__).with_name('community_sources.json').read_text())
+WATCHLIST_PATH = Path(__file__).with_name('community_sources.json')
+REVIEWED_WEBSITE_URL = re.compile(r'https://[A-Za-z0-9.-]+/[^\s<>@#]*')
+
+
+def checked_watchlist(entries):
+    """Keep approved roots and report unsupported URLs without dropping a venue."""
+    sources = []
+    rejected = []
+    for entry in entries:
+        roots = []
+        for position, url in enumerate(entry['sources'], start=1):
+            # Reviewed registry URLs must satisfy both the database and fetcher policies.
+            if (isinstance(url, str) and len(url) <= 1200
+                    and REVIEWED_WEBSITE_URL.fullmatch(url) and valid_url(url)):
+                roots.append(url)
+            else:
+                rejected.append(f"{entry['key']!r}, website URL {position}: unsupported by the reviewed source policy")
+        sources.append({**entry, 'sources': roots})
+    return sources, rejected
+
+
+WATCHLIST, REJECTED_WEBSITE_ROOTS = checked_watchlist(json.loads(WATCHLIST_PATH.read_text(encoding='utf-8')))
 SOURCES={entry['key']:entry for entry in WATCHLIST}
+
+
+def sync_community_sources(db):
+    for reason in REJECTED_WEBSITE_ROOTS:
+        print(f"::warning file=scripts/opportunity-research/community_sources.json::Skipped {reason.replace('%', '%25')}")
+    result = db.rpc('btb_research_community_sync', {'p_sources': WATCHLIST})
+    if result.get('paused'):
+        return False
+    if result.get('sources') != len(WATCHLIST):
+        raise RuntimeError('Community source synchronization failed.')
+    return True
+
+
 POLICY='reviewed-community-call-v1'
 MONTHS='January February March April May June July August September October November December'.split()
 EMAIL=re.compile(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,240}[A-Za-z0-9])?\.[A-Za-z]{2,24}')
@@ -227,7 +261,6 @@ def website_root_queries(now=None):
 def website_hints(fetcher,now=None):
  """Independent request budget for reviewed venues and public embedded captions."""
  from discovery import is_safe_lead_url
- from verifier import valid_url
  leads=[];failures=[];seen=set()
  for source,root in website_root_queries(now):
   try:
@@ -254,3 +287,23 @@ def website_hints(fetcher,now=None):
     break
   except Exception as error:failures.append({'source':source['key'],'url':root,'reason':source_error(error)})
  return leads,failures
+
+
+if __name__ == '__main__':
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description='Check website URLs in a proposed community source registry.')
+    parser.add_argument('registry', nargs='?', type=Path, default=WATCHLIST_PATH)
+    parser.add_argument('--worker-json', action='store_true', help='Print the registry used by the worker.')
+    args = parser.parse_args()
+    if args.registry == WATCHLIST_PATH:
+        sources, rejected = WATCHLIST, REJECTED_WEBSITE_ROOTS
+    else:
+        sources, rejected = checked_watchlist(json.loads(args.registry.read_text(encoding='utf-8')))
+    if args.worker_json:
+        print(json.dumps(sources))
+    elif rejected:
+        for reason in rejected:
+            print(f'{args.registry}: {reason}', file=sys.stderr)
+        sys.exit(1)

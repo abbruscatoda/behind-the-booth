@@ -5,13 +5,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from run import Database, ResearchRPCError, existing_result, register_discovery_sources
 from independent_markets import monitoring_leads,discover_independent
-from community_discovery import WATCHLIST,research_inbox
-
-def sync_community_sources(db):
- synced=db.rpc('btb_research_community_sync',{'p_sources':WATCHLIST})
- if synced.get('paused'):return False
- if synced.get('sources')!=len(WATCHLIST):raise RuntimeError('Community source synchronization failed.')
- return True
+from community_discovery import research_inbox,sync_community_sources
 
 def publish_batch(db,rpc,results,counts):
  for result in results:
