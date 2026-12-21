@@ -807,5 +807,29 @@
     "venue_terms": ["Zin Winery", "104 Rand Mill Rd"],
     "publish": true,
     "market_url": "https://linktr.ee/oakandinknc"
+  },
+  {
+    "key": "ibasho-con-raleigh-north-hills",
+    "organizer": "Animazed LLC.",
+    "city": "Raleigh",
+    "market_name": "IbashoCon",
+    "slug": "ibashocon-hilton-raleigh-north-hills",
+    "sources": ["https://www.eventeny.com/events/ibashocon-2027-32184/", "https://www.eventeny.com/events/vendor/?id=52100"],
+    "instagram": [],
+    "venue_terms": ["Hilton Raleigh North Hills", "3415 Wake Forest Rd"],
+    "publish": true,
+    "market_url": "https://www.eventeny.com/events/ibashocon-2027-32184/"
+  },
+  {
+    "key": "pokekon-cary-hilton-garden-inn",
+    "organizer": "PokeKon-Fest",
+    "city": "Cary",
+    "market_name": "PokeKon-Fest at Hilton Garden Inn Raleigh-Cary",
+    "slug": "pokekon-fest-cary",
+    "sources": ["https://pokekon.com/raleigh/", "https://pci.jotform.com/form/262945844071261"],
+    "instagram": [],
+    "venue_terms": ["Hilton Garden Inn Raleigh-Cary", "131 Columbus Avenue"],
+    "publish": true,
+    "market_url": "https://pokekon.com/raleigh/"
   }
 ]
