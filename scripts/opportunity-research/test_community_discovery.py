@@ -1,7 +1,7 @@
 import copy, unittest
 from unittest.mock import patch
 from datetime import datetime,timezone,timedelta
-from community_discovery import verify_research_lead,date_attested,official_url,SOURCES,Uncertain
+from community_discovery import checked_watchlist,date_attested,official_url,SOURCES,sync_community_sources,Uncertain,verify_research_lead
 from verifier import valid_url
 
 NOW=datetime(2026,11,24,20,tzinfo=timezone.utc)
@@ -147,12 +147,37 @@ class CommunityTests(unittest.TestCase):
     self.assertLessEqual(len(roots),48)
     seen.update(source['key'] for source,_ in roots)
   self.assertEqual(seen,{source['key'] for source in fake})
- def test_reviewed_website_roots_are_fetchable_and_query_scoped(self):
-  for source in SOURCES.values():
-   for url in source['sources']:self.assertTrue(valid_url(url),url)
+ def test_reviewed_website_roots_are_query_scoped(self):
   source=SOURCES['lazy-daze-cary']
   self.assertFalse(official_url('https://www.zapplication.org/event-info.php?ID=99999',source))
   self.assertFalse(valid_url('https://linktr.ee/random-profile'))
   self.assertFalse(valid_url('https://www.zapplication.org/account'))
+
+ def test_unsupported_website_roots_do_not_block_registry_sync(self):
+  from contextlib import redirect_stdout
+  from io import StringIO
+  from unittest.mock import Mock
+
+  key = 'pokekon-cary-hilton-garden-inn'
+  dated_form = 'https://pci.jotform.com/form/262945844071261'
+  unsupported = ['https://pokekon.com/raleigh/', dated_form + '?unknown=1', 'https://www.songbird.bar/invalid path']
+  proposal = {'key': key, 'sources': unsupported + [dated_form]}
+  songbird = SOURCES['songbird-raleigh']
+  registry, rejected = checked_watchlist([proposal, songbird])
+
+  self.assertEqual(len(rejected), 3)
+  self.assertIn(key, rejected[0])
+  self.assertEqual(registry[0]['sources'], [dated_form])
+  self.assertEqual(registry[1], songbird)
+  self.assertFalse(official_url(unsupported[0], registry[0]))
+  self.assertEqual(proposal['sources'], unsupported + [dated_form])
+
+  db = Mock()
+  db.rpc.return_value = {'sources': 2}
+  with patch('community_discovery.WATCHLIST', registry), \
+       patch('community_discovery.REJECTED_WEBSITE_ROOTS', rejected), redirect_stdout(StringIO()) as output:
+   self.assertTrue(sync_community_sources(db))
+  db.rpc.assert_called_once_with('btb_research_community_sync', {'p_sources': registry})
+  self.assertIn(f"Skipped {key!r}, website URL 1", output.getvalue())
 
 if __name__=='__main__':unittest.main()
