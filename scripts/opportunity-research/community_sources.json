@@ -826,10 +826,9 @@
     "city": "Cary",
     "market_name": "PokeKon-Fest at Hilton Garden Inn Raleigh-Cary",
     "slug": "pokekon-fest-cary",
-    "sources": ["https://pokekon.com/raleigh/", "https://pci.jotform.com/form/262945844071261"],
+    "sources": ["https://pci.jotform.com/form/262945844071261"],
     "instagram": [],
-    "venue_terms": ["Hilton Garden Inn Raleigh-Cary", "131 Columbus Avenue"],
-    "publish": true,
-    "market_url": "https://pokekon.com/raleigh/"
+    "venue_terms": ["Hilton Garden Inn Raleigh-Cary"],
+    "publish": true
   }
 ]
