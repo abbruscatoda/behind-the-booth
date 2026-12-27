@@ -204,7 +204,12 @@ class RegionalTests(unittest.TestCase):
  def test_missed_sources_are_curated(self):
   roots={url for _,_,url in discovery.SOURCES}
   self.assertIn(ROOT,roots)
-  self.assertTrue(any('apply-be-holiday-sip-n-shop-vendor' in url for url in roots))
+  self.assertIn('https://cityofraleighmuseum.org/',roots)
+  self.assertIn('https://www.havenofknightdale.com/community-events',roots)
+  self.assertIn('https://downtowncarypark.com/get-in-touch/programming-event-inquiries',roots)
+  self.assertNotIn('https://downtownraleigh.org/do/fairy-lights-bazaar',roots)
+  self.assertFalse(valid_url('https://cityofraleighmuseum.org/shop'))
+  self.assertFalse(valid_url('https://downtowncarypark.com/get-in-touch/other'))
   self.assertTrue(all(valid_url(url) for url in roots))
  def test_calendar_recognizes_municipal_news_and_civicplus_market_labels(self):
   root='https://raleighnc.gov/events'
