@@ -17,7 +17,7 @@ CALENDARS=(
  ('Grasshopper Farms','https://www.grasshopperfarmsnc.com/special-events','https://www.grasshopperfarmsnc.com/makers-markets'),
  ('Unhinged Coffee & Co.','https://www.unhingedcoffee.co/','https://www.unhingedcoffee.co/'),
  ('NC Vintage Market','https://www.eventbrite.com/o/nc-vintage-market-121068658483','https://www.eventbrite.com/o/nc-vintage-market-121068658483'),
- ('Haven Farm','https://www.havenofknightdale.com/work-with-haven','https://www.havenofknightdale.com/community-events'),
+ ('Haven Farm','https://www.havenofknightdale.com/community-events','https://www.havenofknightdale.com/community-events'),
  ('NC Vintage Bazaar','https://ncvintagebazaar.com/vendor-booths/','https://ncvintagebazaar.com/'),
  ('The Patchwork Market','https://thepatchworkmarket.com/applytobeavendor/','https://thepatchworkmarket.com/'),
  ('Rebus Works','https://www.rebusworks.us/sundayfundaymarket','https://www.rebusworks.us/calendar'),

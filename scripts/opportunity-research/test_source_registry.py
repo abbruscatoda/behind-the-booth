@@ -1,6 +1,7 @@
 """Ensure official source registry cannot drift from Triangle discovery sources."""
 import contextlib
 import io
+import json
 import unittest
 from unittest.mock import patch
 import discovery
@@ -62,6 +63,8 @@ class SourceRegistryTests(unittest.TestCase):
 
  def test_worker_saves_leads_with_exact_current_source_list(self):
   calls=[]
+  market={'slug':'western-wake-farmers-market','name':'Western Wake Farmers Market',
+          'city':'Morrisville','website_url':'https://westernwakefarmersmarket.org/'}
   class FakeDB:
    def rpc(self,name,body=None):
     calls.append((name,body))
@@ -72,8 +75,9 @@ class SourceRegistryTests(unittest.TestCase):
     if name=='btb_research_run':
      return 'test-run'
     if name=='btb_research_discovery_backlog':return []
-    if name=='btb_research_market_gaps':return {'markets':[],'count':0}
+    if name=='btb_research_market_gaps':return {'markets':[market],'count':1}
     if name=='btb_research_coverage_context':return []
+    if name=='btb_research_fact_context':return {'items':[]}
     if name=='btb_research_finalize_discovery_leads':return {'resolved':0}
     if name=='btb_research_record_discovery_leads_v2':
      self.assertEqual(len(body['p_sources']),len(discovery.SOURCES))
@@ -82,7 +86,14 @@ class SourceRegistryTests(unittest.TestCase):
    def assertEqual(self,a,b):
     if a!=b:raise AssertionError((a,b))
   class FakeFetcher:
-   def __init__(self,limit):self.limit=limit;self.requests=0
+   def __init__(self,limit):
+    self.limit=limit
+    self.requests=limit if limit==480 else 0
+   def get(self,url):
+    if self.requests>=self.limit:raise ValueError('Source request budget reached')
+    if url!=market['website_url']:raise ValueError('Unexpected source')
+    self.requests+=1
+    return verifier.Document('<h1>Western Wake Farmers Market</h1>'),'a'*64
   lead={'target_url':'https://forms.gle/NSUe3V11UyUW3K997',
         'source_url':'https://westernwakefarmersmarket.org/',
         'organizer':'Western Wake Farmers Market','city':'Morrisville',
@@ -95,7 +106,7 @@ class SourceRegistryTests(unittest.TestCase):
        patch.object(multidate_research,'discover_multidate',return_value=[]),\
        patch.object(deep_research,'diagnose_leads',return_value=([],{})),\
        patch.object(lead_reconciliation,'reconcile_shortcuts',return_value=[]),\
-       contextlib.redirect_stdout(io.StringIO()):
+       contextlib.redirect_stdout(io.StringIO()) as logs:
    worker.run(False)
   record=[body for name,body in calls if name=='btb_research_record_discovery_leads_v2']
   self.assertEqual(len(record),1)
@@ -103,5 +114,10 @@ class SourceRegistryTests(unittest.TestCase):
                   [n for n,_ in calls].index('btb_research_finalize_discovery_leads'))
   self.assertEqual(record[0]['p_sources'],
    [{'organizer':name,'city':city,'source_url':root} for name,city,root in discovery.SOURCES])
+  report=json.loads(logs.getvalue().splitlines()[-1])
+  self.assertEqual(report['source_requests'],480)
+  self.assertEqual(report['discovery']['market_gap_official_survey']['checked'],1)
+  self.assertEqual(report['discovery']['market_gap_official_survey']['attempted'],1)
+  self.assertEqual(report['discovery']['generic_rolling_attempted'],1)
 
 if __name__=='__main__':unittest.main()

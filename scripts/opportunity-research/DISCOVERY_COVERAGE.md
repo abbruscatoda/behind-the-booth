@@ -18,7 +18,9 @@ Search results are hints. They do not establish identity, location, dates, fees,
 
 Official calendars retain market/event leads even when no application is found. Such a lead does not mean applications are open. Fully verified opportunities continue through the existing database publication gates. Closed intake, waitlists, separate food-truck applications, missing evidence and inaccessible forms retain their established handling.
 
-Per-calendar limits prevent a single organizer consuming all event/form capacity. Event pages, index pages, lead batches and organizer groups rotate between scheduled runs. Deferred-event counts and search failures are recorded. Failed official fetches are cached within a run so repeated links to a blocked page do not waste request capacity; a new run retries them. The overall source request cap is 480; existing-listing rechecks still run before broad discovery.
+Per-calendar limits prevent a single organizer consuming all event/form capacity. Event pages, index pages, lead batches and organizer groups rotate between scheduled runs. Deferred-event counts and search failures are recorded. Failed official fetches are cached within a run so repeated links to a blocked page do not waste request capacity; a new run retries them. Existing-listing rechecks run before broad discovery with a shared cap of 480 source requests.
+
+The market-gap survey uses a separate allowance of up to 24 source requests. It checks up to eight rotating Explore Markets profiles before spending the remaining allowance on deeper rolling-intake verification. Run summaries report selected profiles, attempted and completed page reads, and requests spent on this pass. A survey signal alone cannot publish a listing.
 
 The registry/lead transaction now runs before discovery publication and diagnosis, so newly curated sources are available to the database publisher on their first saved run and newly inserted leads can receive diagnostics immediately. The existing secret-guarded v2 ingestion RPC is reused. The companion `sql/expand_triangle_calendar_discovery_sources.sql` extends the database publisher to the seven new exact calendar/root pairs and source-path patterns. It retains the original authorization, quality, date/deadline, hidden-market and manual-hold guards. This migration was applied to the connected project during implementation. The companion run-summary migration raises the secret-guarded report limit from 12 KB to 64 KB; detailed new-source and unlinked-page samples are bounded and rotate between runs.
 
@@ -27,7 +29,9 @@ A fast source-sync deployment workflow validates the same reviewed registry befo
 ## Missed-event regressions
 
 - Pop-Up Raleigh application root: capture the actual December waiting-list form, without inferring an open booth.
-- Raleigh Museum holiday vendor notice: explicitly monitored; HTTP 403 remains an unresolved source rather than an assumed open opportunity.
+- The Friends of the City of Raleigh Museum's upcoming-events page is monitored for future editions. The archived Holiday Sip n’ Shop notice was tied to one date.
+- Haven Farm discovery uses its current Community Events page. Downtown Cary Park’s programming inquiries page is monitored for links to partnered markets. General inquiries still require independent application verification.
+- The 2025 Fairy Lights Bazaar calendar entry remains historical. Monitor the venue or organizer for a newly dated application.
 - Triangle Pop-Up: retain the organizer closure notice and discover event/calendar leads without promoting a payment link or closed intake.
 - Municipal news paths and CivicPlus numeric event URLs: recognize relevant market/festival link labels.
 
