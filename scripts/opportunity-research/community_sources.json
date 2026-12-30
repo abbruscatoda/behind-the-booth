@@ -830,5 +830,59 @@
     "instagram": [],
     "venue_terms": ["Hilton Garden Inn Raleigh-Cary"],
     "publish": true
+  },
+  {
+    "key": "anime-paradaisu-crossroads-cary",
+    "organizer": "Anime Paradaisu",
+    "city": "Cary",
+    "market_name": "Anime Market 2027",
+    "slug": "anime-market-2027-cary",
+    "sources": [
+      "https://www.eventeny.com/events/anime-market-jan-2027-28891/",
+      "https://www.eventeny.com/events/vendor/?id=46080"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "240 Crossroads Blvd",
+      "Cary"
+    ],
+    "publish": true,
+    "market_url": "https://www.eventeny.com/events/anime-market-jan-2027-28891/"
+  },
+  {
+    "key": "makrs-apex-underground-sweetwater",
+    "organizer": "The MAKRS Society",
+    "city": "Apex",
+    "market_name": "Apex Underground Market",
+    "slug": "apex-underground-market",
+    "sources": [
+      "https://www.eventeny.com/events/2027-apex-underground-market-sweetwater-town-center-37344/",
+      "https://www.eventeny.com/events/vendor/?id=61795"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Sweetwater Town Center",
+      "1481 Richardson Rd"
+    ],
+    "publish": true,
+    "market_url": "https://www.eventeny.com/events/2027-apex-underground-market-sweetwater-town-center-37344/"
+  },
+  {
+    "key": "makrs-plant-twilight-pittsboro",
+    "organizer": "The MAKRS Society",
+    "city": "Pittsboro",
+    "market_name": "The Plant Twilight Market",
+    "slug": "the-plant-twilight-market-pittsboro",
+    "sources": [
+      "https://www.eventeny.com/events/2027-the-plant-market-37394/",
+      "https://www.eventeny.com/events/vendor/?id=61904"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "The Plant",
+      "220 Lorax Ln"
+    ],
+    "publish": true,
+    "market_url": "https://www.eventeny.com/events/2027-the-plant-market-37394/"
   }
 ]
