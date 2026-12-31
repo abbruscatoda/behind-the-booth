@@ -884,5 +884,23 @@
     ],
     "publish": true,
     "market_url": "https://www.eventeny.com/events/2027-the-plant-market-37394/"
+  },
+  {
+    "key": "bull-city-flea-south-duke-street",
+    "organizer": "Bull City Flea",
+    "city": "Durham",
+    "market_name": "Bull City Flea",
+    "slug": "bull-city-flea",
+    "sources": [
+      "https://docs.google.com/forms/d/e/1FAIpQLSe9IHz9k81SiQj9sSb3yZBzDB0ECSsUzKFREmRZ47tpF9NCaw/viewform"
+    ],
+    "instagram": [
+      "bullcity.flea"
+    ],
+    "venue_terms": [
+      "102 S Duke Street",
+      "Durham"
+    ],
+    "publish": true
   }
 ]
