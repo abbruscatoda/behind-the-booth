@@ -902,5 +902,42 @@
       "Durham"
     ],
     "publish": true
+  },
+  {
+    "key": "makrs-foster-street-durham-central-park",
+    "organizer": "The MAKRS Society",
+    "city": "Durham",
+    "market_name": "Foster Street Block Party",
+    "slug": "foster-street-block-party-durham",
+    "sources": [
+      "https://www.eventeny.com/events/2027-foster-street-block-party-37337/",
+      "https://www.eventeny.com/events/vendor/?id=61772",
+      "https://www.eventeny.com/events/vendor/?id=61773"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Durham Central Park",
+      "501 Foster St"
+    ],
+    "publish": true,
+    "market_url": "https://www.eventeny.com/events/2027-foster-street-block-party-37337/"
+  },
+  {
+    "key": "makrs-cary-underground-bond-brothers",
+    "organizer": "The MAKRS Society",
+    "city": "Cary",
+    "market_name": "Cary Underground Market",
+    "slug": "cary-underground-market",
+    "sources": [
+      "https://www.eventeny.com/events/2027-cary-underground-market-bond-brothers-37334/",
+      "https://www.eventeny.com/events/vendor/?id=61762"
+    ],
+    "instagram": [],
+    "venue_terms": [
+      "Bond Brothers",
+      "202 E Cedar St"
+    ],
+    "publish": true,
+    "market_url": "https://www.eventeny.com/events/2027-cary-underground-market-bond-brothers-37334/"
   }
 ]
